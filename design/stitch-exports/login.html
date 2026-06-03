@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+
+<html class="" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>FaceAttend - Login</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">tailwind.config = {darkMode: "class", theme: {extend: {colors: {"on-tertiary-fixed": "#07006c", "on-surface-variant": "#464555", "tertiary-fixed-dim": "#c0c1ff", "on-background": "#141b2b", "on-surface": "#141b2b", "on-primary-fixed-variant": "#3323cc", "inverse-surface": "#293040", "secondary-container": "#82f5c1", "on-secondary-container": "#00714e", "on-error": "#ffffff", "on-secondary": "#ffffff", "on-tertiary-fixed-variant": "#2f2ebe", "primary-fixed-dim": "#c3c0ff", "on-error-container": "#93000a", "on-secondary-fixed": "#002114", "surface-container": "#e9edff", "outline-variant": "#c7c4d8", "surface-tint": "#4d44e3", "secondary-fixed-dim": "#68dba9", "on-tertiary-container": "#d9d8ff", "surface-container-lowest": "#ffffff", "surface-dim": "#d3daef", error: "#ba1a1a", tertiary: "#3130c0", "primary-container": "#4f46e5", "surface-container-highest": "#dce2f7", "on-primary": "#ffffff", "surface-container-high": "#e1e8fd", surface: "#f9f9ff", "surface-bright": "#f9f9ff", "primary-fixed": "#e2dfff", "tertiary-fixed": "#e1e0ff", "on-tertiary": "#ffffff", "error-container": "#ffdad6", "tertiary-container": "#4b4dd8", "secondary-fixed": "#85f8c4", "inverse-primary": "#c3c0ff", "on-primary-container": "#dad7ff", "inverse-on-surface": "#edf0ff", "on-primary-fixed": "#0f0069", secondary: "#006c4a", outline: "#777587", "surface-container-low": "#f1f3ff", "surface-variant": "#dce2f7", primary: "#3525cd", background: "#f9f9ff", "on-secondary-fixed-variant": "#005137"}, borderRadius: {DEFAULT: "0.25rem", lg: "0.5rem", xl: "0.75rem", full: "9999px"}, spacing: {"section-margin": "48px", "container-padding": "32px", "card-gap": "24px", gutter: "24px", base: "8px"}, fontFamily: {"body-md": ["Inter"], "headline-md": ["Inter"], "headline-lg": ["Inter"], display: ["Inter"], "headline-sm": ["Inter"], "label-md": ["Inter"], "label-sm": ["Inter"], "body-lg": ["Inter"], "body-sm": ["Inter"], headline: ["Inter"], body: ["Inter"], label: ["Inter"]}, fontSize: {"body-md": ["16px", {lineHeight: "24px", fontWeight: "400"}], "headline-md": ["24px", {lineHeight: "32px", fontWeight: "600"}], "headline-lg": ["32px", {lineHeight: "40px", letterSpacing: "-0.01em", fontWeight: "600"}], display: ["48px", {lineHeight: "56px", letterSpacing: "-0.02em", fontWeight: "700"}], "headline-sm": ["20px", {lineHeight: "28px", fontWeight: "600"}], "label-md": ["14px", {lineHeight: "20px", letterSpacing: "0.05em", fontWeight: "500"}], "label-sm": ["12px", {lineHeight: "16px", fontWeight: "600"}], "body-lg": ["18px", {lineHeight: "28px", fontWeight: "400"}], "body-sm": ["14px", {lineHeight: "20px", fontWeight: "400"}]}}}};</script>
+<style>
+        .material-symbols-outlined {
+            font-size: 20px !important;
+        }
+    </style>
+</head>
+<body class="bg-background text-on-background min-h-screen flex items-center justify-center p-4">
+<!-- Top Navigation Placeholder (Hidden for Login, but styled as requested for global context) -->
+<nav class="fixed top-0 left-0 right-0 bg-white border-b border-outline-variant h-16 hidden items-center px-6">
+<div class="flex gap-6 items-center">
+<a class="text-primary font-label-md border-b-2 border-primary h-16 flex items-center" href="#">Login</a>
+<a class="text-on-surface-variant font-label-md h-16 flex items-center hover:text-primary transition-colors" href="#">Features</a>
+</div>
+</nav>
+<main class="w-full max-w-md">
+<!-- Brand Header -->
+<div class="text-center mb-8 flex flex-col items-center justify-center">
+<div class="flex items-center gap-2 mb-2">
+<span class="material-symbols-outlined text-primary" style="font-variation-settings: 'FILL' 0; font-size: 20px;">
+                    photo_camera
+                </span>
+<h1 class="font-headline-lg text-headline-lg text-primary tracking-tight">FaceAttend</h1>
+</div>
+<p class="font-body-md text-body-md text-on-surface-variant">Secure Identity Management System</p>
+</div>
+<!-- Login Card -->
+<div class="bg-white border border-outline-variant rounded-lg p-container-padding shadow-sm">
+<!-- Role Selector -->
+<div class="flex p-1 bg-surface-container-low rounded-lg mb-6 border border-outline-variant">
+<button class="flex-1 py-2 text-center rounded bg-white text-primary font-label-md text-label-md shadow-sm border border-outline-variant">
+                    Administrator
+                </button>
+<button class="flex-1 py-2 text-center rounded text-on-surface-variant font-label-md text-label-md hover:text-primary transition-colors">
+                    Faculty / Student
+                </button>
+</div>
+<form action="#" class="space-y-6" method="POST">
+<!-- Email Input -->
+<div>
+<label class="block font-label-sm text-label-sm text-on-surface mb-1" for="email">Email Address</label>
+<div class="relative">
+<div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+<span class="material-symbols-outlined text-outline">mail</span>
+</div>
+<input class="block w-full pl-10 pr-3 py-2 border border-outline-variant rounded-lg bg-white text-on-surface font-body-sm text-body-sm focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all placeholder:text-outline" id="email" name="email" placeholder="admin@university.edu" required="" type="email"/>
+</div>
+</div>
+<!-- Password Input -->
+<div>
+<label class="block font-label-sm text-label-sm text-on-surface mb-1" for="password">Password</label>
+<div class="relative">
+<div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+<span class="material-symbols-outlined text-outline">lock</span>
+</div>
+<input class="block w-full pl-10 pr-10 py-2 border border-outline-variant rounded-lg bg-white text-on-surface font-body-sm text-body-sm focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-all placeholder:text-outline" id="password" name="password" placeholder="••••••••" required="" type="password"/>
+<div class="absolute inset-y-0 right-0 pr-3 flex items-center">
+<button class="text-outline hover:text-primary transition-colors focus:outline-none" type="button">
+<span class="material-symbols-outlined">visibility_off</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Options Row -->
+<div class="flex items-center justify-between mt-4">
+<div class="flex items-center">
+<input class="h-4 w-4 text-primary focus:ring-primary border-outline-variant rounded bg-white" id="remember-me" name="remember-me" type="checkbox"/>
+<label class="ml-2 block font-body-sm text-body-sm text-on-surface-variant" for="remember-me">
+                            Remember me
+                        </label>
+</div>
+<div class="text-sm">
+<a class="font-label-sm text-label-sm text-primary hover:text-primary-container transition-colors" href="#">
+                            Forgot password?
+                        </a>
+</div>
+</div>
+<!-- Submit Button -->
+<div>
+<button class="w-full flex justify-center items-center gap-2 py-3 px-4 border border-transparent rounded-lg shadow-sm font-label-md text-label-md text-white bg-primary hover:bg-primary-container focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary transition-all active:scale-[0.98]" type="submit">
+<span class="material-symbols-outlined">login</span>
+                        Sign In Securely
+                    </button>
+</div>
+</form>
+<div class="mt-6 text-center">
+<p class="font-body-sm text-body-sm text-on-surface-variant">
+                    Authorized personnel only. <a class="text-primary hover:underline" href="#">System Policies</a>.
+                </p>
+</div>
+</div>
+<div class="mt-8 text-center">
+<p class="font-body-sm text-body-sm text-outline flex items-center justify-center gap-1">
+<span class="material-symbols-outlined" style="font-size: 14px !important;">verified_user</span>
+                End-to-End Encrypted Access
+            </p>
+</div>
+</main>
+</body></html>

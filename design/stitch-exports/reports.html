@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Reports - FaceAttend</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">tailwind.config = {darkMode: "class", theme: {extend: {colors: {"on-tertiary-fixed": "#07006c", "on-surface-variant": "#464555", "tertiary-fixed-dim": "#c0c1ff", "on-background": "#141b2b", "on-surface": "#141b2b", "on-primary-fixed-variant": "#3323cc", "inverse-surface": "#293040", "secondary-container": "#82f5c1", "on-secondary-container": "#00714e", "on-error": "#ffffff", "on-secondary": "#ffffff", "on-tertiary-fixed-variant": "#2f2ebe", "primary-fixed-dim": "#c3c0ff", "on-error-container": "#93000a", "on-secondary-fixed": "#002114", "surface-container": "#e9edff", "outline-variant": "#c7c4d8", "surface-tint": "#4d44e3", "secondary-fixed-dim": "#68dba9", "on-tertiary-container": "#d9d8ff", "surface-container-lowest": "#ffffff", "surface-dim": "#d3daef", error: "#ba1a1a", tertiary: "#3130c0", "primary-container": "#4f46e5", "surface-container-highest": "#dce2f7", "on-primary": "#ffffff", "surface-container-high": "#e1e8fd", surface: "#f9f9ff", "surface-bright": "#f9f9ff", "primary-fixed": "#e2dfff", "tertiary-fixed": "#e1e0ff", "on-tertiary": "#ffffff", "error-container": "#ffdad6", "tertiary-container": "#4b4dd8", "secondary-fixed": "#85f8c4", "inverse-primary": "#c3c0ff", "on-primary-container": "#dad7ff", "inverse-on-surface": "#edf0ff", "on-primary-fixed": "#0f0069", secondary: "#006c4a", outline: "#777587", "surface-container-low": "#f1f3ff", "surface-variant": "#dce2f7", primary: "#3525cd", background: "#f9f9ff", "on-secondary-fixed-variant": "#005137"}, borderRadius: {DEFAULT: "0.25rem", lg: "0.5rem", xl: "0.75rem", full: "9999px"}, spacing: {"section-margin": "48px", "container-padding": "32px", "card-gap": "24px", gutter: "24px", base: "8px"}, fontFamily: {"body-md": ["Inter"], "headline-md": ["Inter"], "headline-lg": ["Inter"], display: ["Inter"], "headline-sm": ["Inter"], "label-md": ["Inter"], "label-sm": ["Inter"], "body-lg": ["Inter"], "body-sm": ["Inter"], headline: ["Inter"], body: ["Inter"], label: ["Inter"]}, fontSize: {"body-md": ["16px", {lineHeight: "24px", fontWeight: "400"}], "headline-md": ["24px", {lineHeight: "32px", fontWeight: "600"}], "headline-lg": ["32px", {lineHeight: "40px", letterSpacing: "-0.01em", fontWeight: "600"}], display: ["48px", {lineHeight: "56px", letterSpacing: "-0.02em", fontWeight: "700"}], "headline-sm": ["20px", {lineHeight: "28px", fontWeight: "600"}], "label-md": ["14px", {lineHeight: "20px", letterSpacing: "0.05em", fontWeight: "500"}], "label-sm": ["12px", {lineHeight: "16px", fontWeight: "600"}], "body-lg": ["18px", {lineHeight: "28px", fontWeight: "400"}], "body-sm": ["14px", {lineHeight: "20px", fontWeight: "400"}]}}}};</script>
+<style>
+        body { background-color: #F9FAFB; color: #141b2b; font-family: 'Inter', sans-serif; }
+        .material-symbols-outlined { font-size: 20px !important; }
+    </style>
+</head>
+<body class="bg-background text-on-background min-h-screen pt-16">
+<!-- TopNavBar -->
+<header class="fixed top-0 left-0 w-full z-50 flex items-center justify-between px-container-padding h-16 bg-white border-b border-outline-variant">
+<div class="flex items-center gap-8">
+<div class="flex items-center gap-2 font-headline-sm text-headline-sm font-bold text-primary">
+<span class="material-symbols-outlined" data-weight="fill">videocam</span>
+            FaceAttend
+        </div>
+<nav class="hidden md:flex gap-6 h-full items-center">
+<a class="font-body-md text-body-md text-on-surface-variant hover:text-primary transition-colors cursor-pointer active:scale-95 duration-200" href="#">Dashboard</a>
+<a class="font-body-md text-body-md text-on-surface-variant hover:text-primary transition-colors cursor-pointer active:scale-95 duration-200" href="#">Register</a>
+<a class="font-body-md text-body-md text-on-surface-variant hover:text-primary transition-colors cursor-pointer active:scale-95 duration-200" href="#">Attendance</a>
+<a class="font-body-md text-body-md text-primary border-b-2 border-primary pb-1 font-bold h-full flex items-center mt-1 cursor-pointer active:scale-95 duration-200" href="#">Reports</a>
+<a class="font-body-md text-body-md text-on-surface-variant hover:text-primary transition-colors cursor-pointer active:scale-95 duration-200" href="#">Settings</a>
+</nav>
+</div>
+<div class="flex items-center gap-4">
+<div class="hidden md:flex items-center gap-2 border border-outline-variant rounded-full px-3 py-1 cursor-pointer hover:bg-surface-container-low transition-all">
+<img alt="Administrator profile avatar" class="w-6 h-6 rounded-full" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDawgQgzz6vHjFyB5f978-yMar9WSF9SGcsmbixv7Icn7gyl1g9-DNPGnLhYd-9pYkhNDNiPhZrN6mY4ExUbwfp5EptVAjmA8JQeT-nJdHjZanXApRKzBhIQO92N8U0umWGiGMQohnUjWOCqAM9knsBYXkzRpqX-2PSrRaiWDCOS8HZ93CvB_H_87aG0NBRJvFYzKYaREuRiUBjsNu8zzk8b-0BurCEu4axjnWF0B_sibwwt1RpCkX-ycsWckR2c2_4JT13HMi2FHc"/>
+<span class="font-body-sm text-body-sm text-on-surface">Admin User</span>
+</div>
+</div>
+</header>
+<main class="max-w-[1440px] mx-auto px-container-padding py-6">
+<!-- Header & Actions -->
+<div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
+<div>
+<h1 class="font-headline-lg text-headline-lg text-on-surface mb-2">Attendance Reports</h1>
+<p class="font-body-md text-body-md text-on-surface-variant">Generate and export detailed attendance records.</p>
+</div>
+</div>
+<!-- Filters Container -->
+<div class="bg-white border border-outline-variant rounded-lg p-6 mb-6 shadow-sm">
+<div class="grid grid-cols-1 md:grid-cols-4 gap-gutter">
+<!-- Date Range -->
+<div class="flex flex-col gap-2">
+<label class="font-label-md text-label-md text-on-surface">Date Range</label>
+<div class="relative">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-outline">calendar_today</span>
+<input class="w-full border border-outline rounded-lg pl-10 pr-3 py-2 font-body-sm text-body-sm text-on-surface focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary bg-transparent" placeholder="Select dates" type="text" value="Oct 18 - Oct 24, 2023"/>
+</div>
+</div>
+<!-- Department -->
+<div class="flex flex-col gap-2">
+<label class="font-label-md text-label-md text-on-surface">Department</label>
+<div class="relative">
+<select class="w-full border border-outline rounded-lg px-3 py-2 font-body-sm text-body-sm text-on-surface focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary bg-transparent appearance-none">
+<option value="">All Departments</option>
+<option value="cs">Computer Science</option>
+<option value="eng">Engineering</option>
+<option value="arts">Arts &amp; Humanities</option>
+</select>
+<span class="material-symbols-outlined absolute right-3 top-1/2 -translate-y-1/2 text-outline pointer-events-none">expand_more</span>
+</div>
+</div>
+<!-- Status -->
+<div class="flex flex-col gap-2">
+<label class="font-label-md text-label-md text-on-surface">Status</label>
+<div class="relative">
+<select class="w-full border border-outline rounded-lg px-3 py-2 font-body-sm text-body-sm text-on-surface focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary bg-transparent appearance-none">
+<option value="">All</option>
+<option value="present">Present</option>
+<option value="absent">Absent</option>
+<option value="late">Late</option>
+</select>
+<span class="material-symbols-outlined absolute right-3 top-1/2 -translate-y-1/2 text-outline pointer-events-none">expand_more</span>
+</div>
+</div>
+<!-- Search -->
+<div class="flex flex-col gap-2">
+<label class="font-label-md text-label-md text-on-surface">Search</label>
+<div class="relative">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-outline">search</span>
+<input class="w-full border border-outline rounded-lg pl-10 pr-3 py-2 font-body-sm text-body-sm text-on-surface focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary bg-transparent" placeholder="Name or Roll No..." type="text"/>
+</div>
+</div>
+</div>
+<div class="mt-4 flex justify-end">
+<button class="bg-white border border-outline-variant text-[#4F46E5] font-label-md text-label-md px-4 py-2 rounded-lg hover:bg-surface-container-low transition-colors">
+                Apply Filters
+            </button>
+</div>
+</div>
+<!-- Chart Section -->
+<div class="bg-white border border-outline-variant rounded-lg p-6 mb-6 shadow-sm">
+<h2 class="font-headline-sm text-headline-sm text-on-surface mb-6">Attendance Overview (Last 7 Days)</h2>
+<div class="h-48 flex items-end justify-between gap-2 border-b border-outline-variant pb-2">
+<!-- Bars -->
+<div class="flex flex-col items-center justify-end h-full w-full gap-2">
+<div class="w-full max-w-[40px] bg-[#4F46E5] rounded-t-sm" style="height: 85%"></div>
+<span class="font-body-sm text-body-sm text-on-surface-variant text-xs">Oct 18</span>
+</div>
+<div class="flex flex-col items-center justify-end h-full w-full gap-2">
+<div class="w-full max-w-[40px] bg-[#4F46E5] rounded-t-sm" style="height: 92%"></div>
+<span class="font-body-sm text-body-sm text-on-surface-variant text-xs">Oct 19</span>
+</div>
+<div class="flex flex-col items-center justify-end h-full w-full gap-2">
+<div class="w-full max-w-[40px] bg-[#4F46E5] rounded-t-sm" style="height: 78%"></div>
+<span class="font-body-sm text-body-sm text-on-surface-variant text-xs">Oct 20</span>
+</div>
+<div class="flex flex-col items-center justify-end h-full w-full gap-2">
+<div class="w-full max-w-[40px] bg-[#4F46E5] rounded-t-sm" style="height: 88%"></div>
+<span class="font-body-sm text-body-sm text-on-surface-variant text-xs">Oct 21</span>
+</div>
+<div class="flex flex-col items-center justify-end h-full w-full gap-2">
+<div class="w-full max-w-[40px] bg-[#4F46E5] rounded-t-sm" style="height: 95%"></div>
+<span class="font-body-sm text-body-sm text-on-surface-variant text-xs">Oct 22</span>
+</div>
+<div class="flex flex-col items-center justify-end h-full w-full gap-2">
+<div class="w-full max-w-[40px] bg-[#4F46E5] rounded-t-sm" style="height: 82%"></div>
+<span class="font-body-sm text-body-sm text-on-surface-variant text-xs">Oct 23</span>
+</div>
+<div class="flex flex-col items-center justify-end h-full w-full gap-2">
+<div class="w-full max-w-[40px] bg-[#4F46E5] rounded-t-sm" style="height: 90%"></div>
+<span class="font-body-sm text-body-sm text-on-surface-variant text-xs">Oct 24</span>
+</div>
+</div>
+</div>
+<div class="flex justify-end mb-4">
+<button class="bg-[#4F46E5] text-white font-label-md text-label-md px-4 py-2 rounded-lg hover:bg-opacity-90 transition-colors flex items-center gap-2">
+<span class="material-symbols-outlined">download</span>
+            Export CSV
+        </button>
+</div>
+<!-- Data Table -->
+<div class="bg-white border border-outline-variant rounded-lg overflow-hidden shadow-sm">
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead class="bg-surface-container-low font-label-md text-label-md text-on-surface-variant border-b border-outline-variant">
+<tr>
+<th class="py-3 px-4 font-medium">Student Name</th>
+<th class="py-3 px-4 font-medium">Roll No.</th>
+<th class="py-3 px-4 font-medium">Department</th>
+<th class="py-3 px-4 font-medium">Date</th>
+<th class="py-3 px-4 font-medium">Time In</th>
+<th class="py-3 px-4 font-medium">Status</th>
+<th class="py-3 px-4 font-medium">Sessions Attended</th>
+</tr>
+</thead>
+<tbody class="font-body-sm text-body-sm text-on-surface divide-y divide-outline-variant">
+<tr class="hover:bg-surface-container-low transition-colors">
+<td class="py-3 px-4">Alice Johnson</td>
+<td class="py-3 px-4 text-on-surface-variant">CS-2023-001</td>
+<td class="py-3 px-4">Computer Science</td>
+<td class="py-3 px-4 text-on-surface-variant">Oct 24, 2023</td>
+<td class="py-3 px-4 text-on-surface-variant">09:02 AM</td>
+<td class="py-3 px-4"><span class="inline-flex items-center px-2 py-1 rounded-full bg-[#e6f4ea] text-[#137333] font-label-sm text-label-sm">Present</span></td>
+<td class="py-3 px-4 text-on-surface-variant">42 / 45</td>
+</tr>
+<tr class="hover:bg-surface-container-low transition-colors">
+<td class="py-3 px-4">Bob Smith</td>
+<td class="py-3 px-4 text-on-surface-variant">ENG-2023-042</td>
+<td class="py-3 px-4">Engineering</td>
+<td class="py-3 px-4 text-on-surface-variant">Oct 24, 2023</td>
+<td class="py-3 px-4 text-on-surface-variant">--:--</td>
+<td class="py-3 px-4"><span class="inline-flex items-center px-2 py-1 rounded-full bg-[#fce8e6] text-[#c5221f] font-label-sm text-label-sm">Absent</span></td>
+<td class="py-3 px-4 text-on-surface-variant">38 / 45</td>
+</tr>
+<tr class="hover:bg-surface-container-low transition-colors">
+<td class="py-3 px-4">Charlie Davis</td>
+<td class="py-3 px-4 text-on-surface-variant">ART-2023-112</td>
+<td class="py-3 px-4">Arts &amp; Humanities</td>
+<td class="py-3 px-4 text-on-surface-variant">Oct 24, 2023</td>
+<td class="py-3 px-4 text-on-surface-variant">11:05 AM</td>
+<td class="py-3 px-4"><span class="inline-flex items-center px-2 py-1 rounded-full bg-[#fef7e0] text-[#b06000] font-label-sm text-label-sm">Late</span></td>
+<td class="py-3 px-4 text-on-surface-variant">40 / 45</td>
+</tr>
+<tr class="hover:bg-surface-container-low transition-colors">
+<td class="py-3 px-4">Diana Evans</td>
+<td class="py-3 px-4 text-on-surface-variant">CS-2023-015</td>
+<td class="py-3 px-4">Computer Science</td>
+<td class="py-3 px-4 text-on-surface-variant">Oct 24, 2023</td>
+<td class="py-3 px-4 text-on-surface-variant">08:55 AM</td>
+<td class="py-3 px-4"><span class="inline-flex items-center px-2 py-1 rounded-full bg-[#e6f4ea] text-[#137333] font-label-sm text-label-sm">Present</span></td>
+<td class="py-3 px-4 text-on-surface-variant">45 / 45</td>
+</tr>
+<tr class="hover:bg-surface-container-low transition-colors">
+<td class="py-3 px-4">Evan Wright</td>
+<td class="py-3 px-4 text-on-surface-variant">ENG-2023-088</td>
+<td class="py-3 px-4">Engineering</td>
+<td class="py-3 px-4 text-on-surface-variant">Oct 24, 2023</td>
+<td class="py-3 px-4 text-on-surface-variant">08:58 AM</td>
+<td class="py-3 px-4"><span class="inline-flex items-center px-2 py-1 rounded-full bg-[#e6f4ea] text-[#137333] font-label-sm text-label-sm">Present</span></td>
+<td class="py-3 px-4 text-on-surface-variant">44 / 45</td>
+</tr>
+</tbody>
+</table>
+</div>
+<!-- Pagination -->
+<div class="px-4 py-3 border-t border-outline-variant flex items-center justify-between bg-white">
+<span class="font-body-sm text-body-sm text-on-surface-variant">Showing 1 to 5 of 24 entries</span>
+<div class="flex gap-1">
+<button class="p-1 border border-outline rounded text-on-surface-variant hover:bg-surface-container-low disabled:opacity-50" disabled="">
+<span class="material-symbols-outlined">chevron_left</span>
+</button>
+<button class="px-2 py-1 border border-[#4F46E5] bg-[#4F46E5] text-white rounded font-body-sm text-body-sm">1</button>
+<button class="px-2 py-1 border border-outline rounded text-on-surface hover:bg-surface-container-low font-body-sm text-body-sm">2</button>
+<button class="px-2 py-1 border border-outline rounded text-on-surface hover:bg-surface-container-low font-body-sm text-body-sm">3</button>
+<button class="p-1 border border-outline rounded text-on-surface-variant hover:bg-surface-container-low">
+<span class="material-symbols-outlined">chevron_right</span>
+</button>
+</div>
+</div>
+</div>
+</main>
+</body></html>

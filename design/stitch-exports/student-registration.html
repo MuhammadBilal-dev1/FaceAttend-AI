@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Register Student - FaceAttend</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">tailwind.config = {darkMode: "class", theme: {extend: {colors: {primary: "#3525cd", "on-primary": "#ffffff", background: "#f9f9ff", surface: "#f9f9ff", outline: "#777587", "on-surface": "#141b2b", "on-surface-variant": "#464555", "outline-variant": "#c7c4d8", "surface-dim": "#d3daef", tertiary: "#3130c0", "surface-container-highest": "#dce2f7", "on-error-container": "#93000a", "inverse-surface": "#293040", "primary-fixed-dim": "#c3c0ff", "secondary-fixed": "#85f8c4", "surface-container-high": "#e1e8fd", "surface-container": "#e9edff", error: "#ba1a1a", "on-tertiary-fixed-variant": "#2f2ebe", "error-container": "#ffdad6", "on-tertiary": "#ffffff", "inverse-primary": "#c3c0ff", "on-tertiary-fixed": "#07006c", "tertiary-container": "#4b4dd8", "on-secondary-fixed": "#002114", "surface-container-lowest": "#ffffff", "on-background": "#141b2b", "on-secondary": "#ffffff", "secondary-fixed-dim": "#68dba9", secondary: "#006c4a", "tertiary-fixed-dim": "#c0c1ff", "on-primary-fixed": "#0f0069", "on-secondary-container": "#00714e", "on-primary-fixed-variant": "#3323cc", "surface-tint": "#4d44e3", "primary-fixed": "#e2dfff", "surface-container-low": "#f1f3ff", "on-error": "#ffffff", "surface-bright": "#f9f9ff", "tertiary-fixed": "#e1e0ff", "primary-container": "#4f46e5", "on-primary-container": "#dad7ff", "secondary-container": "#82f5c1", "on-secondary-fixed-variant": "#005137", "inverse-on-surface": "#edf0ff", "surface-variant": "#dce2f7", "on-tertiary-container": "#d9d8ff"}, borderRadius: {DEFAULT: "0.25rem", lg: "0.5rem", xl: "0.75rem", full: "9999px"}, spacing: {"section-padding": "24px", "container-padding": "32px", "card-gap": "24px", gutter: "24px", base: "8px", "section-margin": "48px"}, fontFamily: {body: ["Inter"], display: ["Inter"], headline: ["Inter"], label: ["Inter"], "headline-lg": ["Inter"], "headline-md": ["Inter"], "label-sm": ["Inter"], "label-md": ["Inter"], "headline-sm": ["Inter"], "body-lg": ["Inter"], "body-sm": ["Inter"], "body-md": ["Inter"]}, fontSize: {"headline-lg": ["32px", {lineHeight: "40px", letterSpacing: "-0.01em", fontWeight: "600"}], "headline-md": ["24px", {lineHeight: "32px", fontWeight: "600"}], display: ["48px", {lineHeight: "56px", letterSpacing: "-0.02em", fontWeight: "700"}], "label-sm": ["12px", {lineHeight: "16px", fontWeight: "600"}], "label-md": ["14px", {lineHeight: "20px", letterSpacing: "0.05em", fontWeight: "500"}], "headline-sm": ["20px", {lineHeight: "28px", fontWeight: "600"}], "body-lg": ["18px", {lineHeight: "28px", fontWeight: "400"}], "body-sm": ["14px", {lineHeight: "20px", fontWeight: "400"}], "body-md": ["16px", {lineHeight: "24px", fontWeight: "400"}]}}}};</script>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+            font-size: 20px;
+        }
+        .material-symbols-outlined.fill {
+            font-variation-settings: 'FILL' 1;
+        }
+        input:focus, select:focus {
+            outline: none;
+            border-color: #4F46E5 !important;
+            ring: 0 !important;
+        }
+    </style>
+</head>
+<body class="bg-background text-on-surface font-body min-h-screen pt-16">
+<!-- TopNavBar -->
+<nav class="fixed top-0 left-0 w-full z-50 flex items-center justify-between px-container-padding h-16 bg-white border-b border-outline">
+<div class="flex items-center gap-2 text-xl font-bold text-primary">
+<span class="material-symbols-outlined fill" data-icon="photo_camera">photo_camera</span>
+            FaceAttend
+        </div>
+<div class="hidden md:flex items-center gap-8 h-full">
+<a class="h-full flex items-center text-on-surface-variant hover:text-primary transition-colors px-4" href="#">Dashboard</a>
+<a class="h-full flex items-center text-primary border-b-2 border-primary font-bold px-4" href="#">Register</a>
+<a class="h-full flex items-center text-on-surface-variant hover:text-primary transition-colors px-4" href="#">Attendance</a>
+<a class="h-full flex items-center text-on-surface-variant hover:text-primary transition-colors px-4" href="#">Reports</a>
+<a class="h-full flex items-center text-on-surface-variant hover:text-primary transition-colors px-4" href="#">Settings</a>
+</div>
+<div class="flex items-center gap-3 py-1 px-3 border border-outline rounded-full cursor-pointer hover:bg-gray-50 transition-colors">
+<img alt="Administrator profile" class="w-8 h-8 rounded-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAE6IyJIcfqIYGNIt33TmwrlBwvIC6iwoJGVNBw5o48rNwny6-Fz6fgCY-W4tZcWFhquwJwxqfohtePD-zHIcPsEJzw3X6PQ31iKh_aqEz9X7sl4aI1WzLEaZmurEvG1vm1_l2Ihf7jbU6Bh5nagPIDL4R2yTfEcUlpQnPQQNuqsQDAPDDmj5kcODhNusaaYGVzyKoMtGtmwoSYJ1qQAZz6iSAmhyIUUYHn7Wva0hY9Xcw_2woeqzJijjR9ur7AWNOwUmwaw-NBpuo"/>
+<span class="text-sm font-medium hidden sm:block">Admin User</span>
+</div>
+</nav>
+<!-- Main Content -->
+<main class="max-w-[1440px] mx-auto px-4 md:px-container-padding py-12">
+<div class="mb-12 text-center">
+<h1 class="text-4xl font-bold text-on-surface mb-2">Register New Student</h1>
+<p class="text-lg text-on-surface-variant max-w-2xl mx-auto">Enroll a new student into the FaceAttend system. Complete the personal details and capture required facial biometric data.</p>
+</div>
+<div class="max-w-4xl mx-auto bg-white rounded-lg border border-outline p-section-padding md:p-12">
+<!-- Stepper -->
+<div class="flex items-center justify-center mb-12">
+<div class="flex items-center gap-4">
+<div class="flex items-center gap-2">
+<div class="w-8 h-8 rounded-full bg-primary text-white flex items-center justify-center text-sm font-bold">1</div>
+<span class="text-sm font-medium text-primary">Personal Details</span>
+</div>
+<div class="w-16 h-px bg-outline"></div>
+<div class="flex items-center gap-2">
+<div class="w-8 h-8 rounded-full bg-gray-100 text-on-surface-variant flex items-center justify-center text-sm font-bold">2</div>
+<span class="text-sm font-medium text-on-surface-variant">Face Capture</span>
+</div>
+</div>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-2 gap-card-gap">
+<!-- Left Column -->
+<div class="flex flex-col gap-6">
+<div>
+<h2 class="text-xl font-bold text-on-surface mb-1">Student Information</h2>
+<p class="text-sm text-on-surface-variant mb-6">Enter the academic and personal details as they appear on official records.</p>
+</div>
+<div class="flex flex-col gap-2">
+<label class="text-sm font-medium text-on-surface" for="studentName">Full Name</label>
+<input class="w-full bg-white border border-gray-300 rounded-lg px-3 py-2 text-base text-on-surface transition-all focus:border-primary" id="studentName" placeholder="e.g. Jane Doe" type="text"/>
+</div>
+<div class="flex flex-col gap-2">
+<label class="text-sm font-medium text-on-surface" for="studentId">Student ID / Roll Number</label>
+<input class="w-full bg-white border border-gray-300 rounded-lg px-3 py-2 text-base text-on-surface transition-all focus:border-primary" id="studentId" placeholder="e.g. CS-2023-045" type="text"/>
+</div>
+<div class="flex flex-col gap-2">
+<label class="text-sm font-medium text-on-surface" for="department">Department</label>
+<select class="w-full bg-white border border-gray-300 rounded-lg px-3 py-2 text-base text-on-surface transition-all focus:border-primary" id="department">
+<option value="">Select Department</option>
+<option value="cs">Computer Science</option>
+<option value="eng">Engineering</option>
+<option value="arts">Arts &amp; Humanities</option>
+<option value="bus">Business</option>
+</select>
+</div>
+<div class="flex flex-col gap-2">
+<label class="text-sm font-medium text-on-surface" for="email">University Email</label>
+<input class="w-full bg-white border border-gray-300 rounded-lg px-3 py-2 text-base text-on-surface transition-all focus:border-primary" id="email" placeholder="jane.doe@university.edu" type="email"/>
+</div>
+<div class="flex flex-col gap-2">
+<label class="text-sm font-medium text-on-surface" for="yearOfStudy">Year of Study</label>
+<select class="w-full bg-white border border-gray-300 rounded-lg px-3 py-2 text-base text-on-surface transition-all focus:border-primary" id="yearOfStudy">
+<option value="">Select Year</option>
+<option value="1">First Year</option>
+<option value="2">Second Year</option>
+<option value="3">Third Year</option>
+<option value="4">Fourth Year</option>
+<option value="pg">Post Graduate</option>
+</select>
+</div>
+<button class="w-full bg-primary text-white font-bold py-3 px-6 rounded-lg hover:opacity-90 transition-all flex items-center justify-center gap-2 mt-4 shadow-sm">
+<span class="material-symbols-outlined">videocam</span>
+                        Start Face Capture
+                    </button>
+</div>
+<!-- Right Column -->
+<div class="flex flex-col h-full">
+<div class="mb-4">
+<h2 class="text-xl font-bold text-on-surface mb-1">Biometric Capture</h2>
+<p class="text-sm text-on-surface-variant">Position face within the frame. Ensure good lighting.</p>
+</div>
+<!-- Camera Feed -->
+<div class="relative flex-1 min-h-[300px] bg-slate-900 rounded-lg overflow-hidden border border-outline flex items-center justify-center">
+<div class="aspect-[4/3] w-full bg-slate-900 flex items-center justify-center relative">
+<img alt="Camera Preview" class="w-full h-full object-cover opacity-60" src="https://lh3.googleusercontent.com/aida-public/AB6AXuCiQoZ9VMi51jY6ugxLUu0kblwg3H-h6IsLDzb8v1NIjmqipVXy9XNUer6I4TkS5cpC7JQkFAxgyvOQetCKZFtGhf5bgYKbF7wCfFYwtK6abF95CjWmpvnpGpy4rYDGJ6sbdc0Yqbi3Zam-J3l1u4DN8HzE3O9g8bMW-_gg5Q-ACboBXrdAfHLDq-nMnrn14TZ7XfVK5nD2qeYRRXRmSSOeShcRPWL1YXgWdtxtHt_UEfA7JIP-7l_abLHGa-MqfWi9yIzwGkOaOwk"/>
+<div class="absolute inset-0 flex flex-col items-center justify-center">
+<div class="w-48 h-48 rounded-full border-2 border-dashed border-white/50 flex items-center justify-center">
+<span class="text-white/70 text-xs text-center px-4">Position face here</span>
+</div>
+</div>
+<div class="absolute top-4 right-4 z-20 flex items-center gap-2 bg-slate-900/80 backdrop-blur-sm px-3 py-1.5 rounded-full border border-slate-700">
+<div class="w-2 h-2 rounded-full bg-green-400"></div>
+<span class="text-xs font-medium text-white">Camera Ready</span>
+</div>
+</div>
+</div>
+<!-- Capture Status -->
+<div class="mt-6 flex flex-col gap-4">
+<div>
+<div class="flex justify-between text-xs font-medium text-on-surface-variant mb-1">
+<span>Captured: 0 / 30 images</span>
+</div>
+<div class="w-full bg-gray-100 rounded-full h-2">
+<div class="bg-primary h-2 rounded-full w-0 transition-all duration-300"></div>
+</div>
+</div>
+<!-- Thumbnail Strip -->
+<div class="grid grid-cols-5 gap-2">
+<div class="aspect-square bg-gray-50 rounded border border-dashed border-outline flex items-center justify-center">
+<span class="material-symbols-outlined text-gray-300">image</span>
+</div>
+<div class="aspect-square bg-gray-50 rounded border border-dashed border-outline flex items-center justify-center">
+<span class="material-symbols-outlined text-gray-300">image</span>
+</div>
+<div class="aspect-square bg-gray-50 rounded border border-dashed border-outline flex items-center justify-center">
+<span class="material-symbols-outlined text-gray-300">image</span>
+</div>
+<div class="aspect-square bg-gray-50 rounded border border-dashed border-outline flex items-center justify-center">
+<span class="material-symbols-outlined text-gray-300">image</span>
+</div>
+<div class="aspect-square bg-gray-50 rounded border border-dashed border-outline flex items-center justify-center">
+<span class="material-symbols-outlined text-gray-300">image</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Footer Actions -->
+<div class="mt-12 pt-6 border-t border-outline flex justify-between items-center">
+<button class="text-sm font-medium text-on-surface-variant hover:text-on-surface px-4 py-2 transition-colors">Cancel</button>
+<button class="bg-white border border-outline text-primary font-bold py-2 px-6 rounded-lg hover:bg-gray-50 transition-colors opacity-50 cursor-not-allowed">
+                    Save Registration
+                </button>
+</div>
+</div>
+</main>
+</body></html>
