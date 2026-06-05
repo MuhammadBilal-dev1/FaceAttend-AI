@@ -1,0 +1,193 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard · {{ brand_name }}{% endblock %}
+
+{% block head_extra %}
+<style>
+  .grid-12 { display: grid; grid-template-columns: repeat(12, 1fr); gap: 24px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="flex justify-between items-center mb-8">
+  <h1 class="font-headline-lg text-headline-lg text-on-surface">Dashboard Overview</h1>
+  <p class="font-body-md text-body-md text-on-surface-variant">
+    Today: <span class="font-semibold text-on-surface">{{ current_date }}</span>
+  </p>
+</div>
+
+<div class="grid-12">
+  <!-- Stats Row -->
+  <div class="col-span-12 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-2">
+    <!-- Total Students -->
+    <div class="bg-surface rounded-lg border border-outline-variant p-section-p flex flex-col justify-between">
+      <div class="flex justify-between items-start">
+        <span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Total Students Enrolled</span>
+        <span class="material-symbols-outlined text-primary">school</span>
+      </div>
+      <div class="mt-4">
+        <h2 class="font-display text-display text-on-surface-variant">{{ stats.total_students }}</h2>
+        <p class="font-body-sm text-body-sm text-on-surface-variant mt-1">Currently registered</p>
+      </div>
+    </div>
+
+    <!-- Present Today -->
+    <div class="bg-surface rounded-lg border border-outline-variant p-section-p flex flex-col justify-between">
+      <div class="flex justify-between items-start">
+        <span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Present Today</span>
+        <span class="material-symbols-outlined text-secondary">check_circle</span>
+      </div>
+      <div class="mt-4">
+        <h2 class="font-display text-display text-secondary">{{ stats.present_today }}</h2>
+        <div class="w-full bg-background rounded-full h-1.5 mt-3">
+          <div class="bg-secondary h-1.5 rounded-full" style="width: {{ stats.present_pct }}%"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Absent Today -->
+    <div class="bg-surface rounded-lg border border-outline-variant p-section-p flex flex-col justify-between">
+      <div class="flex justify-between items-start">
+        <span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Absent Today</span>
+        <span class="material-symbols-outlined text-error">cancel</span>
+      </div>
+      <div class="mt-4">
+        <h2 class="font-display text-display text-on-surface-variant">{{ stats.absent_today }}</h2>
+        <div class="w-full bg-background rounded-full h-1.5 mt-3">
+          <div class="bg-error h-1.5 rounded-full" style="width: {{ stats.absent_pct }}%"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sessions This Week -->
+    <div class="bg-surface rounded-lg border border-outline-variant p-section-p flex flex-col justify-between">
+      <div class="flex justify-between items-start">
+        <span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Sessions This Week</span>
+        <span class="material-symbols-outlined text-on-surface-variant">calendar_today</span>
+      </div>
+      <div class="mt-4">
+        <h2 class="font-display text-display text-on-surface-variant">{{ stats.sessions_week }}</h2>
+        <p class="font-body-sm text-body-sm text-on-surface-variant mt-1">Attendance rate {{ stats.attendance_rate }}</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Content Area: Camera & Actions -->
+  <div class="col-span-12 lg:col-span-8 flex flex-col gap-6">
+    <!-- Live Camera Feed Widget -->
+    <div class="bg-surface rounded-lg border border-outline-variant flex flex-col h-full overflow-hidden">
+      <div class="border-b border-outline-variant p-4 flex justify-between items-center bg-surface-bright">
+        <h3 class="font-headline-sm text-headline-sm text-on-surface flex items-center gap-2">
+          <span class="material-symbols-outlined">linked_camera</span>Live Camera
+        </h3>
+        {% if session_active %}
+        <div class="flex items-center gap-2 bg-secondary-container px-3 py-1 rounded-full">
+          <div class="w-2 h-2 rounded-full bg-secondary animate-pulse"></div>
+          <span class="font-label-sm text-label-sm text-on-secondary-container">Live Scanning</span>
+        </div>
+        {% else %}
+        <div class="flex items-center gap-2 bg-surface-container-highest px-3 py-1 rounded-full">
+          <div class="w-2 h-2 rounded-full bg-outline"></div>
+          <span class="font-label-sm text-label-sm text-on-surface-variant">Idle</span>
+        </div>
+        {% endif %}
+      </div>
+      <div class="relative bg-inverse-surface aspect-video w-full flex-grow flex items-center justify-center overflow-hidden group">
+        <!-- Neutral camera placeholder -->
+        <div class="absolute inset-0 w-full h-full bg-inverse-surface flex flex-col items-center justify-center gap-2 text-inverse-on-surface/70">
+          <span class="material-symbols-outlined" style="font-size: 48px;">videocam</span>
+          <span class="font-body-sm text-body-sm">Live preview available during a session</span>
+        </div>
+        <!-- Overlay Scanning UI -->
+        <div class="absolute inset-0 border-2 border-primary/30 m-8 rounded-lg pointer-events-none">
+          <div class="absolute top-0 left-0 w-8 h-8 border-t-2 border-l-2 border-primary -ml-2 -mt-2"></div>
+          <div class="absolute top-0 right-0 w-8 h-8 border-t-2 border-r-2 border-primary -mr-2 -mt-2"></div>
+          <div class="absolute bottom-0 left-0 w-8 h-8 border-b-2 border-l-2 border-primary -ml-2 -mb-2"></div>
+          <div class="absolute bottom-0 right-0 w-8 h-8 border-b-2 border-r-2 border-primary -mr-2 -mb-2"></div>
+        </div>
+        <!-- Camera Controls Overlay -->
+        <div class="absolute bottom-4 left-1/2 transform -translate-x-1/2 flex items-center gap-4 bg-surface/80 backdrop-blur-md px-4 py-2 rounded-full border border-outline-variant">
+          <button type="button" class="text-on-surface hover:text-primary transition-colors flex items-center" aria-label="Toggle camera">
+            <span class="material-symbols-outlined">videocam_off</span>
+          </button>
+          <button type="button" class="text-on-surface hover:text-primary transition-colors flex items-center" aria-label="Adjust frame">
+            <span class="material-symbols-outlined">settings_overscan</span>
+          </button>
+          <div class="w-px h-4 bg-outline-variant"></div>
+          <span class="font-label-sm text-label-sm text-on-surface">Cam 01 - Main Entrance</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sidebar Actions & Recent Activity -->
+  <div class="col-span-12 lg:col-span-4 flex flex-col gap-6">
+    <!-- Quick Actions Card -->
+    <div class="bg-surface rounded-lg border border-outline-variant p-section-p">
+      <h3 class="font-headline-sm text-headline-sm text-on-surface mb-4">Quick Actions</h3>
+      <form method="POST" action="{{ url_for('ui.start_session') }}" class="mb-3">
+        <button type="submit" class="w-full bg-primary text-on-primary hover:opacity-90 transition-opacity rounded-lg py-3 px-4 font-label-md text-label-md flex items-center justify-center gap-2">
+          <span class="material-symbols-outlined">play_arrow</span>
+          Start New Session
+        </button>
+      </form>
+      <a href="{{ url_for('ui.register') }}" class="w-full bg-surface text-primary border border-primary hover:bg-background transition-colors rounded-lg py-3 px-4 font-label-md text-label-md flex items-center justify-center gap-2">
+        <span class="material-symbols-outlined">person_add</span>
+        Manual Override Entry
+      </a>
+      <div class="mt-6 pt-4 border-t border-outline-variant">
+        <label for="camera-select" class="font-label-sm text-label-sm text-on-surface-variant block mb-2">Select Active Camera</label>
+        <select id="camera-select" name="camera" class="w-full border border-outline-variant rounded-lg px-3 py-2 bg-surface text-on-surface font-body-sm text-body-sm focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary appearance-none">
+          <option>Cam 01 - Main Entrance (Hall A)</option>
+          <option>Cam 02 - Rear Exit (Hall A)</option>
+          <option>Cam 03 - Lab 101</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Recent Detections List -->
+    <div class="bg-surface rounded-lg border border-outline-variant flex-grow flex flex-col overflow-hidden">
+      <div class="p-4 border-b border-outline-variant bg-surface-bright flex justify-between items-center">
+        <h3 class="font-headline-sm text-headline-sm text-on-surface">Recent Check-ins</h3>
+        <a href="{{ url_for('ui.reports') }}" class="font-label-sm text-label-sm text-primary hover:underline">View All</a>
+      </div>
+      <div class="overflow-y-auto max-h-[300px] p-0">
+        <table class="w-full text-left border-collapse">
+          <tbody>
+            {% for r in recent %}
+            <tr class="border-b border-outline-variant hover:bg-background transition-colors">
+              <td class="p-3">
+                <div class="flex items-center gap-3">
+                  <div class="w-8 h-8 rounded bg-primary-fixed flex items-center justify-center text-primary font-label-md">{{ r.initials }}</div>
+                  <div>
+                    <p class="font-body-sm text-body-sm text-on-surface font-medium">{{ r.name }}</p>
+                    <p class="font-label-sm text-label-sm text-on-surface-variant">#{{ r.student_id }}</p>
+                  </div>
+                </div>
+              </td>
+              <td class="p-3 text-right">
+                {% if r.status == 'Late' %}
+                <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-error-container text-on-error-container mb-1">Late</span>
+                {% else %}
+                <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-secondary-container text-on-secondary-container mb-1">Present</span>
+                {% endif %}
+                <p class="font-body-sm text-body-sm text-on-surface">{{ r.time }}</p>
+              </td>
+            </tr>
+            {% else %}
+            <tr>
+              <td class="p-6 text-center" colspan="2">
+                <div class="flex flex-col items-center gap-2 text-on-surface-variant">
+                  <span class="material-symbols-outlined">history</span>
+                  <p class="font-body-sm text-body-sm">No check-ins yet</p>
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

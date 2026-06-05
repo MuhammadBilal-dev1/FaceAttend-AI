@@ -1,0 +1,156 @@
+{% extends "base.html" %}
+{% block title %}Reports · {{ brand_name }}{% endblock %}
+
+{% block content %}
+<!-- Header & Actions -->
+<div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
+  <div>
+    <h1 class="font-headline-lg text-headline-lg text-on-surface mb-2">Attendance Reports</h1>
+    <p class="font-body-md text-body-md text-on-surface-variant">Generate and export detailed attendance records.</p>
+  </div>
+</div>
+
+<!-- Filters Container -->
+<div class="bg-white border border-outline-variant rounded-lg p-6 mb-6 shadow-sm">
+  <div class="grid grid-cols-1 md:grid-cols-4 gap-gutter">
+    <!-- Date Range -->
+    <div class="flex flex-col gap-2">
+      <label class="font-label-md text-label-md text-on-surface" for="filter-date-range">Date Range</label>
+      <div class="relative">
+        <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-outline">calendar_today</span>
+        <input id="filter-date-range" class="w-full border border-outline rounded-lg pl-10 pr-3 py-2 font-body-sm text-body-sm text-on-surface focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary bg-transparent" placeholder="Select dates" type="text"/>
+      </div>
+    </div>
+    <!-- Department -->
+    <div class="flex flex-col gap-2">
+      <label class="font-label-md text-label-md text-on-surface" for="filter-department">Department</label>
+      <div class="relative">
+        <select id="filter-department" class="w-full border border-outline rounded-lg px-3 py-2 font-body-sm text-body-sm text-on-surface focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary bg-transparent appearance-none">
+          <option value="">All Departments</option>
+          {% for d in departments %}
+          <option>{{ d }}</option>
+          {% endfor %}
+        </select>
+        <span class="material-symbols-outlined absolute right-3 top-1/2 -translate-y-1/2 text-outline pointer-events-none">expand_more</span>
+      </div>
+    </div>
+    <!-- Status -->
+    <div class="flex flex-col gap-2">
+      <label class="font-label-md text-label-md text-on-surface" for="filter-status">Status</label>
+      <div class="relative">
+        <select id="filter-status" class="w-full border border-outline rounded-lg px-3 py-2 font-body-sm text-body-sm text-on-surface focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary bg-transparent appearance-none">
+          <option value="">All</option>
+          <option value="present">Present</option>
+          <option value="absent">Absent</option>
+          <option value="late">Late</option>
+        </select>
+        <span class="material-symbols-outlined absolute right-3 top-1/2 -translate-y-1/2 text-outline pointer-events-none">expand_more</span>
+      </div>
+    </div>
+    <!-- Search -->
+    <div class="flex flex-col gap-2">
+      <label class="font-label-md text-label-md text-on-surface" for="filter-search">Search</label>
+      <div class="relative">
+        <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-outline">search</span>
+        <input id="filter-search" class="w-full border border-outline rounded-lg pl-10 pr-3 py-2 font-body-sm text-body-sm text-on-surface focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary bg-transparent" placeholder="Name or Roll No..." type="text"/>
+      </div>
+    </div>
+  </div>
+  <div class="mt-4 flex justify-end">
+    <button type="button" class="bg-white border border-outline-variant text-[#4F46E5] font-label-md text-label-md px-4 py-2 rounded-lg hover:bg-surface-container-low transition-colors">
+      Apply Filters
+    </button>
+  </div>
+</div>
+
+<!-- Chart Section -->
+<div class="bg-white border border-outline-variant rounded-lg p-6 mb-6 shadow-sm">
+  <h2 class="font-headline-sm text-headline-sm text-on-surface mb-6">Attendance Overview (Last 7 Days)</h2>
+  <div class="h-48 flex items-end justify-between gap-2 border-b border-outline-variant pb-2">
+    <!-- Bars -->
+    {% for b in chart %}
+    <div class="flex flex-col items-center justify-end h-full w-full gap-2">
+      <div class="w-full max-w-[40px] bg-[#4F46E5] rounded-t-sm" style="height: {{ b.pct }}%"></div>
+      <span class="font-body-sm text-body-sm text-on-surface-variant text-xs">{{ b.label }}</span>
+    </div>
+    {% else %}
+    <div class="w-full flex items-center justify-center h-full">
+      <span class="font-body-sm text-body-sm text-on-surface-variant">No chart data available.</span>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="flex justify-end mb-4">
+  <a href="{{ summary_url }}" class="bg-[#4F46E5] text-white font-label-md text-label-md px-4 py-2 rounded-lg hover:bg-opacity-90 transition-colors flex items-center gap-2">
+    <span class="material-symbols-outlined">download</span>
+    Export CSV
+  </a>
+</div>
+
+<!-- Data Table -->
+<div class="bg-white border border-outline-variant rounded-lg overflow-hidden shadow-sm">
+  <div class="overflow-x-auto">
+    <table class="w-full text-left border-collapse">
+      <thead class="bg-surface-container-low font-label-md text-label-md text-on-surface-variant border-b border-outline-variant">
+        <tr>
+          <th class="py-3 px-4 font-medium">Student Name</th>
+          <th class="py-3 px-4 font-medium">Roll No.</th>
+          <th class="py-3 px-4 font-medium">Department</th>
+          <th class="py-3 px-4 font-medium">Date</th>
+          <th class="py-3 px-4 font-medium">Time In</th>
+          <th class="py-3 px-4 font-medium">Status</th>
+          <th class="py-3 px-4 font-medium">Sessions Attended</th>
+        </tr>
+      </thead>
+      <tbody class="font-body-sm text-body-sm text-on-surface divide-y divide-outline-variant">
+        {% for r in rows %}
+        <tr class="hover:bg-surface-container-low transition-colors">
+          <td class="py-3 px-4">{{ r.name }}</td>
+          <td class="py-3 px-4 text-on-surface-variant">{{ r.roll_no }}</td>
+          <td class="py-3 px-4">{{ r.department }}</td>
+          <td class="py-3 px-4 text-on-surface-variant">{{ r.date }}</td>
+          <td class="py-3 px-4 text-on-surface-variant">{{ r.time_in }}</td>
+          <td class="py-3 px-4">
+            {% if r.status == "Present" %}
+            <span class="inline-flex items-center px-2 py-1 rounded-full bg-[#e6f4ea] text-[#137333] font-label-sm text-label-sm">Present</span>
+            {% elif r.status == "Late" %}
+            <span class="inline-flex items-center px-2 py-1 rounded-full bg-[#fef7e0] text-[#b06000] font-label-sm text-label-sm">Late</span>
+            {% elif r.status == "Absent" %}
+            <span class="inline-flex items-center px-2 py-1 rounded-full bg-[#fce8e6] text-[#c5221f] font-label-sm text-label-sm">Absent</span>
+            {% else %}
+            <span class="inline-flex items-center px-2 py-1 rounded-full bg-surface-container-highest text-on-surface-variant font-label-sm text-label-sm">{{ r.status }}</span>
+            {% endif %}
+          </td>
+          <td class="py-3 px-4 text-on-surface-variant">&mdash;</td>
+        </tr>
+        {% else %}
+        <tr>
+          <td class="py-10 px-4 text-center text-on-surface-variant" colspan="7">No records found</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Pagination -->
+  <div class="px-4 py-3 border-t border-outline-variant flex items-center justify-between bg-white">
+    <span class="font-body-sm text-body-sm text-on-surface-variant">Showing {{ pagination.showing_from }} to {{ pagination.showing_to }} of {{ pagination.total }} entries</span>
+    <div class="flex gap-1">
+      <button type="button" class="p-1 border border-outline rounded text-on-surface-variant hover:bg-surface-container-low disabled:opacity-50" disabled>
+        <span class="material-symbols-outlined">chevron_left</span>
+      </button>
+      {% for p in pagination.pages %}
+        {% if p == pagination.current %}
+        <button type="button" class="px-2 py-1 border border-[#4F46E5] bg-[#4F46E5] text-white rounded font-body-sm text-body-sm">{{ p }}</button>
+        {% else %}
+        <button type="button" class="px-2 py-1 border border-outline rounded text-on-surface hover:bg-surface-container-low font-body-sm text-body-sm">{{ p }}</button>
+        {% endif %}
+      {% endfor %}
+      <button type="button" class="p-1 border border-outline rounded text-on-surface-variant hover:bg-surface-container-low">
+        <span class="material-symbols-outlined">chevron_right</span>
+      </button>
+    </div>
+  </div>
+</div>
+{% endblock %}

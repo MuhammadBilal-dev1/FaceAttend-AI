@@ -1,0 +1,134 @@
+# ============================================================================
+# FaceAttend — Single Source of Truth for all runtime configuration.
+#
+# RULE (see CLAUDE.md): no magic numbers anywhere in source code. Every
+# threshold, path, dimension, and tunable MUST be defined here and read via
+# src/utils/config.py. Do not hardcode any of these values in Python.
+# ============================================================================
+
+app:
+  name: "FaceAttend"
+  version: "0.1.0"
+  # Flask session signing key. Override via FACEATTEND_SECRET_KEY in production.
+  secret_key: "dev-only-change-me"
+  host: "127.0.0.1"
+  port: 5000
+  debug: false
+
+paths:
+  data_dir: "data"
+  raw_faces_dir: "data/raw_faces"
+  trained_model_dir: "data/trained_model"
+  reports_dir: "data/reports"
+  attendance_dir: "attendance"
+  students_db: "data/students.json"
+  unknowns_csv: "data/reports/unknowns.csv"
+  model_info: "data/trained_model/model_info.json"
+  log_file: "data/faceattend.log"
+  # Empty string => use the Haar cascade bundled with the installed OpenCV.
+  haarcascade: ""
+
+logging:
+  level: "INFO"
+  format: "%(asctime)s | %(name)-22s | %(levelname)-8s | %(message)s"
+  date_format: "%Y-%m-%d %H:%M:%S"
+  to_file: true
+  to_console: true
+
+detection:
+  # Backend: "haar" (OpenCV, no GPU, always available) or "dlib" (face_recognition).
+  backend: "haar"
+  haar_scale_factor: 1.1
+  haar_min_neighbors: 4
+  haar_min_size: 40          # minimum detectable face side, px
+  dlib_model: "hog"          # hog | cnn
+  dlib_upsample: 1
+
+dataset:
+  images_per_student: 30
+  face_size: 200             # output square face side, px
+  blur_threshold: 100.0      # min Laplacian variance; below => rejected as blurry
+  capture_interval_frames: 5 # save 1 face every N validated frames
+  warmup_frames: 10          # frames to skip while camera auto-exposes
+  jpeg_quality: 95
+  image_extension: ".png"
+
+recognition:
+  # Backend: "lbph" (OpenCV LBPH baseline) or "dlib" (128-d embeddings).
+  backend: "lbph"
+  # Minimum normalised confidence (0..1) required to accept a match.
+  confidence_threshold: 0.75
+  lbph_radius: 1
+  lbph_neighbors: 8
+  lbph_grid_x: 8
+  lbph_grid_y: 8
+  # LBPH returns a distance (0 = identical); it is mapped to a 0..1 confidence
+  # via  confidence = max(0, 1 - distance / lbph_max_distance).  With 200, a
+  # genuine match (distance ~50) maps to the 0.75 acceptance threshold.
+  lbph_max_distance: 200.0
+  # face_recognition match tolerance (lower = stricter).
+  dlib_tolerance: 0.6
+  model_filename_prefix: "face_model"
+  model_extension: ".yml"          # LBPH model file extension
+  dlib_model_extension: ".npz"     # dlib embedding store extension
+
+attendance:
+  # Minutes after the session start time after which a check-in is "Late".
+  late_threshold_minutes: 15
+  # Per-student cooldown: a second detection within this window is ignored.
+  cooldown_seconds: 300
+  # Default scheduled session start (used for Late calculation), 24h HH:MM.
+  default_start_time: "09:00"
+  duplicate_guard: true
+
+reports:
+  date_format: "%Y-%m-%d"
+  time_format: "%I:%M %p"
+  month_format: "%Y-%m"
+  session_columns:
+    - "Student_ID"
+    - "Name"
+    - "Roll_No"
+    - "Department"
+    - "Time_In"
+    - "Status"
+  summary_columns:
+    - "Student_ID"
+    - "Name"
+    - "Roll_No"
+    - "Department"
+    - "Sessions_Present"
+    - "Sessions_Late"
+    - "Sessions_Absent"
+    - "Total_Sessions"
+    - "Attendance_Rate"
+  unknown_columns:
+    - "Timestamp"
+    - "Session_ID"
+    - "Confidence"
+    - "Snapshot"
+  summary_prefix: "summary_"
+  status_present: "Present"
+  status_absent: "Absent"
+  status_late: "Late"
+  # Placeholder shown in the Time_In column for absent students.
+  absent_time_placeholder: "--:--"
+  encoding: "utf-8"
+
+api:
+  prefix: "/api/v1"
+
+ui:
+  brand_name: "FaceAttend"
+  items_per_page: 10
+  # Trailing window (days) for the dashboard "Sessions This Week" count and the
+  # reports "Attendance Overview (Last N Days)" chart.
+  dashboard_window_days: 7
+  # Material Symbols + Tailwind are loaded via CDN to match the Stitch designs.
+  tailwind_cdn: "https://cdn.tailwindcss.com?plugins=forms,container-queries"
+  # Live-feed bounding-box colours, expressed as OpenCV [B, G, R] triples.
+  annotation:
+    color_present: [74, 108, 0]    # emerald  (#006c4a)
+    color_late: [0, 96, 176]       # amber    (#b06000)
+    color_unknown: [26, 26, 186]   # red      (#ba1a1a)
+    box_thickness: 2

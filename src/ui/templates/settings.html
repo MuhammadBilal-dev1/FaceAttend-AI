@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Settings · {{ brand_name }}{% endblock %}
+
+{% block content %}
+<div class="mb-8">
+  <h1 class="font-headline-lg text-headline-lg text-on-surface">Settings</h1>
+  <p class="font-body-md text-body-md text-on-surface-variant mt-1">
+    Runtime configuration is file-driven — edit <code class="font-mono text-primary">config.yaml</code> and restart.
+  </p>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-card-gap">
+  <!-- Configuration source -->
+  <div class="bg-surface rounded-lg border border-outline-variant p-section-p">
+    <h2 class="font-headline-sm text-headline-sm text-on-surface mb-4 flex items-center gap-2">
+      <span class="material-symbols-outlined text-primary">tune</span>Configuration
+    </h2>
+    <dl class="space-y-3 font-body-sm text-body-sm">
+      <div class="flex justify-between gap-4">
+        <dt class="text-on-surface-variant">Config file</dt>
+        <dd class="text-on-surface font-mono text-right break-all">{{ config_path }}</dd>
+      </div>
+      <div class="flex justify-between gap-4">
+        <dt class="text-on-surface-variant">Version</dt>
+        <dd class="text-on-surface">{{ app_version }}</dd>
+      </div>
+    </dl>
+  </div>
+
+  <!-- Model status -->
+  <div class="bg-surface rounded-lg border border-outline-variant p-section-p">
+    <h2 class="font-headline-sm text-headline-sm text-on-surface mb-4 flex items-center gap-2">
+      <span class="material-symbols-outlined text-primary">model_training</span>Recognition Model
+    </h2>
+    {% if has_model and manifest %}
+      <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-label-sm text-label-sm mb-4">
+        <span class="w-2 h-2 rounded-full bg-secondary"></span>Trained
+      </span>
+      <dl class="space-y-3 font-body-sm text-body-sm">
+        <div class="flex justify-between"><dt class="text-on-surface-variant">Backend</dt><dd class="text-on-surface">{{ manifest.backend }}</dd></div>
+        <div class="flex justify-between"><dt class="text-on-surface-variant">Subjects</dt><dd class="text-on-surface">{{ manifest.num_subjects }}</dd></div>
+        <div class="flex justify-between"><dt class="text-on-surface-variant">Samples</dt><dd class="text-on-surface">{{ manifest.num_samples }}</dd></div>
+        <div class="flex justify-between"><dt class="text-on-surface-variant">Training accuracy</dt><dd class="text-on-surface">{{ (manifest.training_accuracy * 100) | round(1) }}%</dd></div>
+        <div class="flex justify-between"><dt class="text-on-surface-variant">Trained at</dt><dd class="text-on-surface">{{ manifest.created_at }}</dd></div>
+      </dl>
+    {% else %}
+      <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-error-container text-on-error-container font-label-sm text-label-sm mb-4">
+        <span class="w-2 h-2 rounded-full bg-error"></span>No model trained
+      </span>
+      <p class="font-body-sm text-body-sm text-on-surface-variant">
+        Enrol students on the <a href="{{ url_for('ui.register') }}" class="text-primary hover:underline">Register</a>
+        screen, then train with <code class="font-mono text-primary">python -m scripts.train</code>.
+      </p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

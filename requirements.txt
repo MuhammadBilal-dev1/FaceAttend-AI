@@ -1,0 +1,30 @@
+# FaceAttend runtime + dev dependencies — pinned to exact versions.
+# Install:  python -m venv .venv && .venv/bin/pip install -r requirements.txt
+#
+# NOTE: opencv-contrib-python (NOT plain opencv-python) is required because the
+# LBPH recogniser lives in the cv2.face module shipped only with contrib.
+
+# --- Core vision & data ---
+opencv-contrib-python==4.13.0.92
+numpy==2.4.6
+PyYAML==6.0.3
+
+# --- Web API & UI ---
+Flask==3.1.3
+Werkzeug==3.1.8
+Jinja2==3.1.6
+MarkupSafe==3.0.3
+itsdangerous==2.2.0
+click==8.4.1
+blinker==1.9.0
+
+# --- Testing & coverage ---
+pytest==9.0.3
+pytest-cov==7.1.0
+coverage==7.14.1
+
+# --- Optional deep-learning recognition path (heavy; requires CMake + dlib) ---
+# Uncomment to enable the 128-d dlib embedding backend
+# (recognition.backend / detection.backend = "dlib"):
+# face_recognition==1.3.0
+# dlib==19.24.6

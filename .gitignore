@@ -1,0 +1,57 @@
+# ==========================================================================
+# FaceAttend .gitignore
+#
+# BIOMETRIC DATA POLICY (see SECURITY.md): captured faces, trained models, and
+# attendance records contain personal/biometric data and MUST NEVER be
+# committed. Only code, config, fixtures, and docs belong in version control.
+# ==========================================================================
+
+# --- Biometric & generated data (NEVER COMMIT) ---
+# Ignore the *contents* of these dirs but keep the empty skeleton (.gitkeep) so a
+# fresh clone has the expected structure. Real captures/models/reports are excluded.
+data/raw_faces/*
+!data/raw_faces/.gitkeep
+data/trained_model/*
+!data/trained_model/.gitkeep
+data/reports/*
+!data/reports/.gitkeep
+attendance/*
+!attendance/.gitkeep
+data/students.json
+data/*.log
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# --- Virtual environments ---
+.venv/
+venv/
+env/
+ENV/
+
+# --- Testing & coverage ---
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+.tox/
+
+# --- Tooling / IDE / OS ---
+.mypy_cache/
+.ruff_cache/
+.idea/
+.vscode/
+*.swp
+.DS_Store
+
+# --- Keep fixtures used by the test suite ---
+!tests/fixtures/

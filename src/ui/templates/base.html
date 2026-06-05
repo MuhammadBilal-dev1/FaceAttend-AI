@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<!--
+  FaceAttend base layout — owns the shared chrome (Tailwind theme, fonts, top
+  navigation, flash messages). Screen templates either fill the "content" block
+  (rendered inside the default centered container) or override the "main" block
+  for full control of the main element. Login overrides the "topnav" block to
+  hide the navigation. Theme tokens mirror DESIGN.md / the Stitch exports.
+-->
+<html lang="en" class="light">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>{% block title %}{{ brand_name }}{% endblock %}</title>
+  <script src="{{ config_tailwind_cdn if config_tailwind_cdn else 'https://cdn.tailwindcss.com?plugins=forms,container-queries' }}"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+  <script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: { extend: {
+        colors: {
+          primary: "#3525cd", "on-primary": "#ffffff", "primary-container": "#4f46e5",
+          "on-primary-container": "#dad7ff", "primary-fixed": "#e2dfff", "primary-fixed-dim": "#c3c0ff",
+          "inverse-primary": "#c3c0ff", "surface-tint": "#4d44e3",
+          secondary: "#006c4a", "on-secondary": "#ffffff", "secondary-container": "#82f5c1",
+          "on-secondary-container": "#00714e", "secondary-fixed": "#85f8c4", "secondary-fixed-dim": "#68dba9",
+          tertiary: "#3130c0", "on-tertiary": "#ffffff", "tertiary-container": "#4b4dd8",
+          error: "#ba1a1a", "on-error": "#ffffff", "error-container": "#ffdad6", "on-error-container": "#93000a",
+          background: "#f9f9ff", "on-background": "#141b2b",
+          surface: "#f9f9ff", "surface-bright": "#f9f9ff", "surface-dim": "#d3daef",
+          "surface-container-lowest": "#ffffff", "surface-container-low": "#f1f3ff",
+          "surface-container": "#e9edff", "surface-container-high": "#e1e8fd", "surface-container-highest": "#dce2f7",
+          "on-surface": "#141b2b", "on-surface-variant": "#464555", "surface-variant": "#dce2f7",
+          "inverse-surface": "#293040", "inverse-on-surface": "#edf0ff",
+          outline: "#777587", "outline-variant": "#c7c4d8"
+        },
+        borderRadius: { DEFAULT: "0.25rem", lg: "0.5rem", xl: "0.75rem", full: "9999px" },
+        spacing: { "section-margin": "48px", "container-padding": "32px", "card-gap": "24px",
+                   gutter: "24px", base: "8px", "section-p": "24px", "section-padding": "24px" },
+        fontFamily: { display: ["Inter"], headline: ["Inter"], body: ["Inter"], label: ["Inter"],
+          "headline-lg": ["Inter"], "headline-md": ["Inter"], "headline-sm": ["Inter"],
+          "body-lg": ["Inter"], "body-md": ["Inter"], "body-sm": ["Inter"],
+          "label-md": ["Inter"], "label-sm": ["Inter"] },
+        fontSize: {
+          display: ["48px", { lineHeight: "56px", letterSpacing: "-0.02em", fontWeight: "700" }],
+          "headline-lg": ["32px", { lineHeight: "40px", letterSpacing: "-0.01em", fontWeight: "600" }],
+          "headline-md": ["24px", { lineHeight: "32px", fontWeight: "600" }],
+          "headline-sm": ["20px", { lineHeight: "28px", fontWeight: "600" }],
+          "body-lg": ["18px", { lineHeight: "28px", fontWeight: "400" }],
+          "body-md": ["16px", { lineHeight: "24px", fontWeight: "400" }],
+          "body-sm": ["14px", { lineHeight: "20px", fontWeight: "400" }],
+          "label-md": ["14px", { lineHeight: "20px", letterSpacing: "0.05em", fontWeight: "500" }],
+          "label-sm": ["12px", { lineHeight: "16px", fontWeight: "600" }]
+        }
+      } }
+    };
+  </script>
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    .material-symbols-outlined { font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20; font-size: 20px; }
+    .material-symbols-outlined.fill { font-variation-settings: 'FILL' 1; }
+  </style>
+  {% block head_extra %}{% endblock %}
+</head>
+<body class="bg-background text-on-background min-h-screen {% block body_class %}pt-16{% endblock %}">
+  {% block topnav %}
+  <header class="fixed top-0 left-0 w-full z-50 flex items-center justify-between px-container-padding h-16 bg-white border-b border-outline-variant">
+    <div class="flex items-center gap-8">
+      <a href="{{ url_for('ui.dashboard') }}" class="flex items-center gap-2 font-headline-sm text-headline-sm font-bold text-primary">
+        <span class="material-symbols-outlined fill">photo_camera</span>{{ brand_name }}
+      </a>
+      <nav class="hidden md:flex gap-6 h-16 items-center">
+        {% for item in nav_items %}
+          {% set is_active = (active_endpoint == item.endpoint) %}
+          <a href="{{ url_for(item.endpoint) }}"
+             class="h-full flex items-center font-body-md text-body-md transition-colors {% if is_active %}text-primary border-b-2 border-primary font-bold{% else %}text-on-surface-variant hover:text-primary{% endif %}">
+            {{ item.label }}
+          </a>
+        {% endfor %}
+      </nav>
+    </div>
+    <div class="flex items-center gap-4">
+      {% if current_user %}
+      <div class="hidden md:flex items-center gap-2 px-3 py-1.5 border border-outline-variant rounded-full">
+        <span class="w-6 h-6 rounded-full bg-primary-fixed text-primary flex items-center justify-center font-label-sm text-label-sm">
+          {{ (current_user.name or current_user.email)[:1] | upper }}
+        </span>
+        <span class="font-label-md text-label-md text-on-surface">{{ current_user.name or current_user.email }}</span>
+      </div>
+      <a href="{{ url_for('ui.logout') }}" class="text-on-surface-variant hover:text-primary flex items-center" title="Sign out">
+        <span class="material-symbols-outlined">logout</span>
+      </a>
+      {% endif %}
+    </div>
+  </header>
+  {% endblock %}
+
+  {% block flash %}
+  <div class="fixed top-20 left-1/2 -translate-x-1/2 z-50 w-full max-w-md px-4 space-y-2">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, message in messages %}
+        {% set is_error = (category == 'error') %}
+        <div class="flex items-start gap-2 rounded-lg border px-4 py-3 shadow-sm font-body-sm text-body-sm
+                    {% if is_error %}bg-error-container border-error/30 text-on-error-container{% else %}bg-secondary-container border-secondary/30 text-on-secondary-container{% endif %}">
+          <span class="material-symbols-outlined">{{ 'error' if is_error else 'check_circle' }}</span>
+          <span>{{ message }}</span>
+        </div>
+      {% endfor %}
+    {% endwith %}
+  </div>
+  {% endblock %}
+
+  {% block main %}
+  <main class="max-w-[1440px] mx-auto px-container-padding py-8">
+    {% block content %}{% endblock %}
+  </main>
+  {% endblock %}
+
+  {% block scripts %}{% endblock %}
+</body>
+</html>
