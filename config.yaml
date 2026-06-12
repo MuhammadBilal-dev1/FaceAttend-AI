@@ -66,11 +66,14 @@ recognition:
   # via  confidence = max(0, 1 - distance / lbph_max_distance).  With 200, a
   # genuine match (distance ~50) maps to the 0.75 acceptance threshold.
   lbph_max_distance: 200.0
+  # Raw LBPH distance above which the live stream labels a face as unknown.
+  lbph_unknown_distance_threshold: 90.0
   # face_recognition match tolerance (lower = stricter).
   dlib_tolerance: 0.6
   model_filename_prefix: "face_model"
   model_extension: ".yml"          # LBPH model file extension
   dlib_model_extension: ".npz"     # dlib embedding store extension
+  label_sidecar_suffix: ".labels.json"
 
 attendance:
   # Minutes after the session start time after which a check-in is "Late".
@@ -132,3 +135,24 @@ ui:
     color_late: [0, 96, 176]       # amber    (#b06000)
     color_unknown: [26, 26, 186]   # red      (#ba1a1a)
     box_thickness: 2
+  video_feed:
+    camera_index: 0
+    prefer_directshow: true
+    frame_width: 1280
+    frame_height: 720
+    target_fps: 30
+    fallback_width: 960
+    fallback_height: 540
+    frame_extension: ".jpg"
+    jpeg_quality: 85
+    fallback_background_color: [64, 48, 41]
+    recognized_color: [16, 185, 129]
+    unknown_color: [26, 26, 186]
+    overlay_text_color: [255, 255, 255]
+    overlay_shadow_color: [0, 0, 0]
+    overlay_origin_x: 24
+    overlay_origin_y: 40
+    overlay_line_height: 30
+    overlay_shadow_offset: 2
+    overlay_font_scale: 0.7
+    overlay_font_thickness: 2

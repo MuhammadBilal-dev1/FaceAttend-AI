@@ -2,13 +2,40 @@
 
 from __future__ import annotations
 
+import json
 import shutil
 from pathlib import Path
+from types import SimpleNamespace
+from typing import Any, List, Tuple
 
+import cv2
 import pytest
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 STUDENT = {"id": "alice", "name": "Alice Adams", "roll_no": "CS-001", "department": "Computer Science"}
+
+
+class _FakeCascade:
+    """A deterministic Haar-cascade stand-in for video-feed tests."""
+
+    def empty(self) -> bool:
+        """Return ``False`` so the feed accepts this fake cascade."""
+        return False
+
+    def detectMultiScale(self, *args: Any, **kwargs: Any) -> List[Tuple[int, int, int, int]]:  # noqa: N802
+        """Return one stable face box."""
+        return [(20, 20, 160, 160)]
+
+
+class _FakeLBPH:
+    """A deterministic LBPH recogniser stand-in for video-feed tests."""
+
+    def read(self, path: str) -> None:
+        """Accept any path; the fake model file existence is tested elsewhere."""
+
+    def predict(self, face: Any) -> Tuple[int, float]:
+        """Return label 0 with an accepted LBPH distance."""
+        return 0, 50.0
 
 
 def _seed_raw_faces(app):
@@ -137,6 +164,64 @@ def test_authenticated_pages_render(auth_client, path):
     assert response.status_code == 200
     assert b"<!DOCTYPE html>" in response.data or b"<!doctype html>" in response.data
     assert b"FaceAttend" in response.data
+
+
+def test_live_attendance_template_uses_video_feed(auth_client):
+    response = auth_client.get("/attendance")
+    assert response.status_code == 200
+    assert b"/video_feed" in response.data
+
+
+def test_video_feed_camera_unavailable_returns_frame(auth_client, fake_camera_factory, monkeypatch):
+    fake_camera_factory(monkeypatch, opened=False)
+    response = auth_client.get("/video_feed")
+    try:
+        chunk = next(response.response)
+    finally:
+        response.close()
+    assert response.status_code == 200
+    assert b"--frame" in chunk
+    assert b"Content-Type: image/jpeg" in chunk
+
+
+def test_video_feed_marks_recognised_student_once(
+    auth_client, app, fake_camera_factory, face_image, monkeypatch
+):
+    svc = app.extensions["faceattend"]
+    svc.students.add(STUDENT)
+    svc.refresh_roster()
+    svc.sessions.start_session("CS-401")
+
+    model_path = svc.config.get_path("paths.trained_model_dir") / "face_model_test.yml"
+    model_path.parent.mkdir(parents=True, exist_ok=True)
+    model_path.write_text("fake lbph model", encoding="utf-8")
+    model_path.with_suffix(".labels.json").write_text(
+        json.dumps({"label_names": {"0": "alice"}}),
+        encoding="utf-8",
+    )
+    svc.model_store.write_manifest({"model_file": model_path.name, "label_names": {"0": "alice"}})
+
+    monkeypatch.setattr(cv2, "CascadeClassifier", lambda path: _FakeCascade())
+    monkeypatch.setattr(
+        cv2,
+        "face",
+        SimpleNamespace(LBPHFaceRecognizer_create=lambda **kwargs: _FakeLBPH()),
+        raising=False,
+    )
+    camera = fake_camera_factory(monkeypatch, frame=face_image, max_reads=2)
+
+    response = auth_client.get("/video_feed")
+    try:
+        first = next(response.response)
+        second = next(response.response)
+    finally:
+        response.close()
+
+    assert b"--frame" in first
+    assert b"--frame" in second
+    assert svc.sessions.current is not None
+    assert [record.student_id for record in svc.sessions.current.attendance.records] == ["alice"]
+    assert camera.released is True
 
 
 def test_ui_register_creates_student(auth_client, app):

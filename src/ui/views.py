@@ -10,19 +10,26 @@ from __future__ import annotations
 
 import csv
 import functools
+import glob
+import json
+import os
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, Generator, List, Optional, Tuple
 from urllib.parse import urlparse
 
+import cv2
+import numpy as np
 from flask import (
-    Blueprint, flash, redirect, render_template, request, session, url_for,
+    Blueprint, Response, flash, redirect, render_template, request, session, url_for,
 )
 from flask.typing import ResponseReturnValue
 
 from src.app import services
 from src.attendance.session import SessionError
+from src.core.model_store import ModelStoreError
 from src.dataset.students import StudentError
+from src.utils.image_utils import BoundingBox, draw_label_box, normalise_face
 from src.utils.logger import get_logger
 
 logger = get_logger(__name__)
@@ -52,6 +59,12 @@ YEARS = [
     {"value": "4", "label": "Fourth Year"},
     {"value": "pg", "label": "Post Graduate"},
 ]
+
+_HAAR_CASCADE_FILENAME = "haarcascade_frontalface_default.xml"
+_MJPEG_MIMETYPE = "multipart/x-mixed-replace; boundary=frame"
+_MJPEG_FRAME_PREFIX = b"--frame\r\nContent-Type: image/jpeg\r\n\r\n"
+_MJPEG_FRAME_SUFFIX = b"\r\n"
+_WINDOWS_OS_NAME = "nt"
 
 
 def login_required(view: Callable) -> Callable:
@@ -232,6 +245,14 @@ def attendance() -> ResponseReturnValue:
     )
 
 
+@ui_bp.get("/video_feed")
+@login_required
+def video_feed() -> Response:
+    """Stream webcam frames with LBPH face recognition annotations."""
+    svc = services()
+    return Response(_generate_video_frames(svc), mimetype=_MJPEG_MIMETYPE)
+
+
 @ui_bp.post("/attendance/start")
 @login_required
 def start_session() -> ResponseReturnValue:
@@ -260,6 +281,405 @@ def end_session() -> ResponseReturnValue:
     )
     flash(f"Session ended. Report exported to {path}.", "success")
     return redirect(url_for("ui.reports"))
+
+
+# -- Live video stream --------------------------------------------------------
+
+def _generate_video_frames(svc: Any) -> Generator[bytes, None, None]:
+    """Yield MJPEG frames from OpenCV with safe model and camera fallbacks."""
+    camera = _open_camera(svc)
+    cascade, detector_error = _load_haar_cascade(svc)
+    recogniser, label_names, model_error = _load_lbph_model(svc)
+    marked_student_ids: set[str] = set()
+    active_session_id: Optional[str] = None
+
+    try:
+        if not _camera_is_open(camera):
+            messages = ["Camera unavailable or already in use"]
+            if detector_error:
+                messages.append(detector_error)
+            if model_error:
+                messages.append(model_error)
+            encoded = _mjpeg_frame(svc, _fallback_frame(svc, messages))
+            if encoded:
+                yield encoded
+            return
+
+        while True:
+            ok, frame = _read_camera_frame(camera)
+            if not ok or frame is None:
+                encoded = _mjpeg_frame(svc, _fallback_frame(svc, ["Camera disconnected"]))
+                if encoded:
+                    yield encoded
+                return
+
+            current_session_id = _active_session_id(svc)
+            if current_session_id != active_session_id:
+                marked_student_ids.clear()
+                active_session_id = current_session_id
+
+            overlay_messages = _frame_status_messages(svc, detector_error, model_error)
+            if cascade is not None and recogniser is not None:
+                overlay_messages.extend(
+                    _annotate_recognised_faces(
+                        svc, frame, cascade, recogniser, label_names, marked_student_ids
+                    )
+                )
+            if overlay_messages:
+                _draw_overlay_messages(svc, frame, overlay_messages)
+
+            encoded = _mjpeg_frame(svc, frame)
+            if encoded:
+                yield encoded
+    finally:
+        _release_camera(camera)
+
+
+def _open_camera(svc: Any) -> Any:
+    """Open the configured camera, using DirectShow on Windows when enabled."""
+    index = svc.config.get_int("ui.video_feed.camera_index")
+    prefer_directshow = svc.config.get_bool("ui.video_feed.prefer_directshow")
+    if os.name == _WINDOWS_OS_NAME and prefer_directshow:
+        camera = cv2.VideoCapture(index, cv2.CAP_DSHOW)
+    else:
+        camera = cv2.VideoCapture(index)
+
+    _set_capture_property(
+        camera, cv2.CAP_PROP_FRAME_WIDTH, svc.config.get_int("ui.video_feed.frame_width")
+    )
+    _set_capture_property(
+        camera, cv2.CAP_PROP_FRAME_HEIGHT, svc.config.get_int("ui.video_feed.frame_height")
+    )
+    _set_capture_property(camera, cv2.CAP_PROP_FPS, svc.config.get_int("ui.video_feed.target_fps"))
+    return camera
+
+
+def _set_capture_property(camera: Any, prop: int, value: int) -> None:
+    """Best-effort OpenCV camera-property setter."""
+    if value <= 0 or not hasattr(camera, "set"):
+        return
+    try:
+        camera.set(prop, value)
+    except (AttributeError, cv2.error) as exc:
+        logger.debug("Could not set camera property %s=%s: %s", prop, value, exc)
+
+
+def _camera_is_open(camera: Any) -> bool:
+    """Return whether an OpenCV camera object reports as opened."""
+    try:
+        return bool(camera.isOpened())
+    except (AttributeError, cv2.error) as exc:
+        logger.error("Could not query camera state: %s", exc)
+        return False
+
+
+def _read_camera_frame(camera: Any) -> Tuple[bool, Optional[np.ndarray]]:
+    """Read one frame from the camera without letting OpenCV errors escape."""
+    try:
+        ok, frame = camera.read()
+    except (AttributeError, cv2.error) as exc:
+        logger.error("Could not read from camera: %s", exc)
+        return False, None
+    return bool(ok), frame if isinstance(frame, np.ndarray) else None
+
+
+def _release_camera(camera: Any) -> None:
+    """Release an OpenCV camera object if it exposes ``release``."""
+    if not hasattr(camera, "release"):
+        return
+    try:
+        camera.release()
+    except (AttributeError, cv2.error) as exc:
+        logger.debug("Could not release camera: %s", exc)
+
+
+def _load_haar_cascade(svc: Any) -> Tuple[Optional[Any], Optional[str]]:
+    """Load OpenCV's Haar frontal-face cascade."""
+    configured = svc.config.get_str("paths.haarcascade", "").strip()
+    cascade_path = (
+        svc.config.get_path("paths.haarcascade")
+        if configured
+        else Path(cv2.data.haarcascades) / _HAAR_CASCADE_FILENAME
+    )
+    try:
+        cascade = cv2.CascadeClassifier(str(cascade_path))
+    except cv2.error as exc:
+        logger.error("Could not initialise Haar cascade %s: %s", cascade_path, exc)
+        return None, "Face detector unavailable"
+    if cascade.empty():
+        logger.error("Haar cascade is empty or unreadable: %s", cascade_path)
+        return None, "Face detector unavailable"
+    return cascade, None
+
+
+def _load_lbph_model(svc: Any) -> Tuple[Optional[Any], Dict[int, str], Optional[str]]:
+    """Load the newest LBPH ``.yml`` model and its label map."""
+    if not hasattr(cv2, "face") or not hasattr(cv2.face, "LBPHFaceRecognizer_create"):
+        return None, {}, "OpenCV LBPH support is unavailable"
+
+    model_path = _latest_lbph_model_path(svc)
+    if model_path is None:
+        return None, {}, "No trained LBPH model found"
+
+    try:
+        recogniser = cv2.face.LBPHFaceRecognizer_create(
+            radius=svc.config.get_int("recognition.lbph_radius"),
+            neighbors=svc.config.get_int("recognition.lbph_neighbors"),
+            grid_x=svc.config.get_int("recognition.lbph_grid_x"),
+            grid_y=svc.config.get_int("recognition.lbph_grid_y"),
+        )
+        recogniser.read(str(model_path))
+    except (AttributeError, cv2.error) as exc:
+        logger.error("Could not load LBPH model %s: %s", model_path, exc)
+        return None, {}, "Could not load trained LBPH model"
+
+    label_names = _load_label_names(svc, model_path)
+    if not label_names:
+        return None, {}, "LBPH model label map is missing"
+    logger.info("Loaded live LBPH model %s with %d label(s)", model_path, len(label_names))
+    return recogniser, label_names, None
+
+
+def _latest_lbph_model_path(svc: Any) -> Optional[Path]:
+    """Return the active manifest model, falling back to newest ``.yml`` file."""
+    extension = svc.config.get_str("recognition.model_extension")
+    try:
+        manifest_model = svc.model_store.latest_model_path()
+    except ModelStoreError as exc:
+        logger.warning("Could not read model manifest for live feed: %s", exc)
+        manifest_model = None
+    if manifest_model and manifest_model.suffix.lower() == extension.lower():
+        return manifest_model
+
+    model_dir = svc.config.get_path("paths.trained_model_dir")
+    pattern = os.path.join(str(model_dir), f"*{extension}")
+    candidates = [Path(path) for path in glob.glob(pattern) if os.path.isfile(path)]
+    try:
+        candidates.sort(key=lambda path: (os.path.getmtime(path), os.path.basename(path)), reverse=True)
+    except OSError as exc:
+        logger.warning("Could not sort trained models in %s: %s", model_dir, exc)
+        return None
+    return candidates[0] if candidates else None
+
+
+def _load_label_names(svc: Any, model_path: Path) -> Dict[int, str]:
+    """Read label→student-id mappings from sidecar, manifest, or roster order."""
+    suffix = svc.config.get_str("recognition.label_sidecar_suffix")
+    sidecar = model_path.with_suffix(suffix)
+    if sidecar.exists():
+        try:
+            with sidecar.open("r", encoding="utf-8") as handle:
+                labels = _coerce_label_names(json.load(handle))
+            if labels:
+                return labels
+        except (OSError, json.JSONDecodeError, ValueError) as exc:
+            logger.warning("Could not read model label sidecar %s: %s", sidecar, exc)
+
+    try:
+        manifest = svc.model_store.read_manifest()
+    except ModelStoreError as exc:
+        logger.warning("Could not read label map from manifest: %s", exc)
+        manifest = None
+    labels = _coerce_label_names(manifest or {})
+    if labels:
+        return labels
+
+    return {
+        index: str(student.get("id"))
+        for index, student in enumerate(svc.students.all())
+        if student.get("id")
+    }
+
+
+def _coerce_label_names(payload: Dict[str, Any]) -> Dict[int, str]:
+    """Coerce a JSON ``label_names`` object into ``{int: student_id}``."""
+    raw = payload.get("label_names", {})
+    if not isinstance(raw, dict):
+        return {}
+    labels: Dict[int, str] = {}
+    for key, value in raw.items():
+        try:
+            labels[int(key)] = str(value)
+        except (TypeError, ValueError) as exc:
+            logger.debug("Skipping invalid label map entry %r=%r: %s", key, value, exc)
+    return labels
+
+
+def _annotate_recognised_faces(
+    svc: Any,
+    frame: np.ndarray,
+    cascade: Any,
+    recogniser: Any,
+    label_names: Dict[int, str],
+    marked_student_ids: set[str],
+) -> List[str]:
+    """Detect faces, draw labels, and mark recognised active-session students."""
+    messages: List[str] = []
+    try:
+        gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+        gray = cv2.equalizeHist(gray)
+        faces = cascade.detectMultiScale(
+            gray,
+            scaleFactor=svc.config.get_float("detection.haar_scale_factor"),
+            minNeighbors=svc.config.get_int("detection.haar_min_neighbors"),
+            minSize=_haar_min_size(svc),
+        )
+    except cv2.error as exc:
+        logger.error("Live face detection failed: %s", exc)
+        return ["Face detection failed"]
+
+    students = _students_by_id(svc.students.all())
+    for bbox in _normalise_bboxes(faces):
+        student_id, confidence = _predict_student_id(svc, frame, bbox, recogniser, label_names, students)
+        if student_id is None:
+            draw_label_box(frame, bbox, "Unknown Face", _bgr(svc, "ui.video_feed.unknown_color"), _box_thickness(svc))
+            continue
+
+        draw_label_box(frame, bbox, student_id, _bgr(svc, "ui.video_feed.recognized_color"), _box_thickness(svc))
+        if not svc.sessions.is_active or student_id in marked_student_ids:
+            continue
+        try:
+            svc.sessions.mark(student_id, confidence=float(confidence))
+            marked_student_ids.add(student_id)
+        except SessionError as exc:
+            logger.warning("Could not mark live attendance for %s: %s", student_id, exc)
+            messages.append("Could not mark attendance")
+    return messages
+
+
+def _predict_student_id(
+    svc: Any,
+    frame: np.ndarray,
+    bbox: BoundingBox,
+    recogniser: Any,
+    label_names: Dict[int, str],
+    students: Dict[str, Dict],
+) -> Tuple[Optional[str], float]:
+    """Predict a student id from one face bounding box."""
+    try:
+        face = normalise_face(frame, bbox, svc.config.get_int("dataset.face_size"))
+        label, distance = recogniser.predict(np.asarray(face, dtype=np.uint8))
+    except (ValueError, cv2.error) as exc:
+        logger.debug("Could not predict face in bbox %s: %s", bbox, exc)
+        return None, 0.0
+
+    student_id = label_names.get(int(label))
+    threshold = svc.config.get_float("recognition.lbph_unknown_distance_threshold")
+    confidence = _normalised_lbph_confidence(svc, float(distance))
+    if student_id is None or student_id not in students or float(distance) > threshold:
+        return None, confidence
+    return student_id, confidence
+
+
+def _normalised_lbph_confidence(svc: Any, distance: float) -> float:
+    """Convert an LBPH distance into the app's 0..1 confidence convention."""
+    max_distance = svc.config.get_float("recognition.lbph_max_distance")
+    if max_distance <= 0:
+        return 0.0
+    return max(0.0, 1.0 - distance / max_distance)
+
+
+def _normalise_bboxes(faces: Any) -> List[BoundingBox]:
+    """Return OpenCV Haar results as plain ``(x, y, w, h)`` tuples."""
+    if faces is None:
+        return []
+    return [tuple(int(value) for value in face) for face in faces]
+
+
+def _students_by_id(students: List[Dict]) -> Dict[str, Dict]:
+    """Return enrolled students keyed by string id."""
+    return {str(student.get("id")): student for student in students if student.get("id")}
+
+
+def _active_session_id(svc: Any) -> Optional[str]:
+    """Return the active session id, if one exists."""
+    if not svc.sessions.is_active or svc.sessions.current is None:
+        return None
+    return svc.sessions.current.session_id
+
+
+def _frame_status_messages(svc: Any, detector_error: Optional[str], model_error: Optional[str]) -> List[str]:
+    """Return non-fatal live-feed status messages to paint onto the frame."""
+    messages: List[str] = []
+    if not svc.sessions.is_active:
+        messages.append("Start a session to capture attendance")
+    if detector_error:
+        messages.append(detector_error)
+    if model_error:
+        messages.append(model_error)
+    return messages
+
+
+def _fallback_frame(svc: Any, messages: List[str]) -> np.ndarray:
+    """Create a dark placeholder frame with one or more status messages."""
+    width = svc.config.get_int("ui.video_feed.fallback_width")
+    height = svc.config.get_int("ui.video_feed.fallback_height")
+    frame = np.zeros((height, width, 3), dtype=np.uint8)
+    frame[:] = _bgr(svc, "ui.video_feed.fallback_background_color")
+    _draw_overlay_messages(svc, frame, messages)
+    return frame
+
+
+def _draw_overlay_messages(svc: Any, frame: np.ndarray, messages: List[str]) -> None:
+    """Draw status messages over a live or fallback frame."""
+    if not messages:
+        return
+    x = svc.config.get_int("ui.video_feed.overlay_origin_x")
+    y = svc.config.get_int("ui.video_feed.overlay_origin_y")
+    line_height = svc.config.get_int("ui.video_feed.overlay_line_height")
+    shadow_offset = svc.config.get_int("ui.video_feed.overlay_shadow_offset")
+    font_scale = svc.config.get_float("ui.video_feed.overlay_font_scale")
+    thickness = svc.config.get_int("ui.video_feed.overlay_font_thickness")
+    text_color = _bgr(svc, "ui.video_feed.overlay_text_color")
+    shadow_color = _bgr(svc, "ui.video_feed.overlay_shadow_color")
+    for index, message in enumerate(messages):
+        origin = (x, y + index * line_height)
+        shadow = (origin[0] + shadow_offset, origin[1] + shadow_offset)
+        cv2.putText(
+            frame, message, shadow, cv2.FONT_HERSHEY_SIMPLEX, font_scale,
+            shadow_color, thickness, cv2.LINE_AA,
+        )
+        cv2.putText(
+            frame, message, origin, cv2.FONT_HERSHEY_SIMPLEX, font_scale,
+            text_color, thickness, cv2.LINE_AA,
+        )
+
+
+def _mjpeg_frame(svc: Any, frame: np.ndarray) -> Optional[bytes]:
+    """Encode one BGR image as an MJPEG multipart chunk."""
+    encoded = _encode_frame(svc, frame)
+    if encoded is None:
+        return None
+    return _MJPEG_FRAME_PREFIX + encoded + _MJPEG_FRAME_SUFFIX
+
+
+def _encode_frame(svc: Any, frame: np.ndarray) -> Optional[bytes]:
+    """JPEG-encode one frame, returning ``None`` on encoder failure."""
+    extension = svc.config.get_str("ui.video_feed.frame_extension")
+    quality = svc.config.get_int("ui.video_feed.jpeg_quality")
+    try:
+        ok, buffer = cv2.imencode(extension, frame, [cv2.IMWRITE_JPEG_QUALITY, quality])
+    except cv2.error as exc:
+        logger.error("Could not encode video frame: %s", exc)
+        return None
+    return buffer.tobytes() if ok else None
+
+
+def _haar_min_size(svc: Any) -> Tuple[int, int]:
+    """Return Haar detector min-size tuple from config."""
+    side = svc.config.get_int("detection.haar_min_size")
+    return (side, side)
+
+
+def _box_thickness(svc: Any) -> int:
+    """Return the configured live-feed bounding-box thickness."""
+    return svc.config.get_int("ui.annotation.box_thickness")
+
+
+def _bgr(svc: Any, key: str) -> Tuple[int, int, int]:
+    """Read a BGR color triple from config."""
+    values = svc.config.get_list(key)
+    return (int(values[0]), int(values[1]), int(values[2]))
 
 
 # -- Reports ------------------------------------------------------------------

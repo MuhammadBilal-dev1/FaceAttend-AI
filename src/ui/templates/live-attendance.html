@@ -63,8 +63,12 @@
 
       <!-- Camera Feed Area -->
       <div class="relative w-full h-full flex-grow">
-        <!-- Neutral dark placeholder in place of external camera image -->
-        <div class="w-full h-full bg-inverse-surface opacity-80" aria-label="Live camera feed placeholder"></div>
+        <!-- Native Flask MJPEG stream; OpenCV paints recognition boxes into each frame. -->
+        <img
+          src="{{ url_for('ui.video_feed') }}"
+          alt="Live camera feed"
+          class="w-full h-full object-cover opacity-90"
+        />
 
         {% if not has_model %}
         <!-- No model overlay -->
@@ -75,29 +79,6 @@
           </div>
         </div>
         {% endif %}
-
-        <!-- Bounding Boxes Overlay (visual demo) -->
-        <!-- Box 1 (Recognized) -->
-        <div class="absolute top-[30%] left-[45%] w-32 h-40 border-2 border-secondary face-box rounded-sm" style="transform: translate(-50%, -50%);">
-          <div class="absolute -top-6 left-0 bg-secondary text-white text-[10px] uppercase font-bold px-2 py-0.5 whitespace-nowrap rounded-t-sm">
-            Sarah Jenkins (98%)
-          </div>
-          <div class="absolute top-0 left-0 w-2 h-2 border-t-2 border-l-2 border-white -mt-0.5 -ml-0.5"></div>
-          <div class="absolute top-0 right-0 w-2 h-2 border-t-2 border-r-2 border-white -mt-0.5 -mr-0.5"></div>
-          <div class="absolute bottom-0 left-0 w-2 h-2 border-b-2 border-l-2 border-white -mb-0.5 -ml-0.5"></div>
-          <div class="absolute bottom-0 right-0 w-2 h-2 border-b-2 border-r-2 border-white -mb-0.5 -mr-0.5"></div>
-        </div>
-        <!-- Box 2 (Unknown) -->
-        <div class="absolute top-[40%] left-[65%] w-28 h-36 border-2 border-error rounded-sm" style="transform: translate(-50%, -50%);">
-          <div class="absolute -top-6 left-0 bg-error text-white text-[10px] uppercase font-bold px-2 py-0.5 whitespace-nowrap rounded-t-sm flex items-center gap-1">
-            <span class="material-symbols-outlined" style="font-size: 10px;">warning</span>
-            Unknown
-          </div>
-          <div class="absolute top-0 left-0 w-2 h-2 border-t-2 border-l-2 border-white -mt-0.5 -ml-0.5"></div>
-          <div class="absolute top-0 right-0 w-2 h-2 border-t-2 border-r-2 border-white -mt-0.5 -mr-0.5"></div>
-          <div class="absolute bottom-0 left-0 w-2 h-2 border-b-2 border-l-2 border-white -mb-0.5 -ml-0.5"></div>
-          <div class="absolute bottom-0 right-0 w-2 h-2 border-b-2 border-r-2 border-white -mb-0.5 -mr-0.5"></div>
-        </div>
 
         <!-- Scan Line Effect -->
         <div class="absolute top-0 left-0 w-full h-full pointer-events-none opacity-20">
