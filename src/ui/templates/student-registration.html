@@ -129,7 +129,8 @@ endblock %} {% block main %}
 
         <button
           type="button"
-          class="w-full bg-primary text-white font-bold py-3 px-6 rounded-lg hover:opacity-90 transition-all flex items-center justify-center gap-2 mt-4 shadow-sm"
+          id="startFaceCapture"
+          class="w-full bg-primary text-white font-bold py-3 px-6 rounded-lg hover:opacity-90 transition-all flex items-center justify-center gap-2 mt-4 shadow-sm disabled:opacity-60 disabled:cursor-not-allowed"
         >
           <span class="material-symbols-outlined">videocam</span>
           Start Face Capture
@@ -152,7 +153,9 @@ endblock %} {% block main %}
           class="relative w-full aspect-square max-w-md mx-auto bg-slate-900 rounded-2xl overflow-hidden shadow-inner border border-slate-800 group"
         >
           <img
+            id="registrationPreview"
             src="{{ url_for('ui.register_video_feed') }}"
+            data-src="{{ url_for('ui.register_video_feed') }}"
             class="w-full h-full object-cover"
             alt="Biometric Live Feed"
           />
@@ -181,10 +184,13 @@ endblock %} {% block main %}
             <div
               class="flex justify-between text-xs font-medium text-on-surface-variant mb-1"
             >
-              <span>Captured: 0 / {{ images_per_student }} images</span>
+              <span id="captureStatusText"
+                >Captured: 0 / {{ images_per_student }} images</span
+              >
             </div>
             <div class="w-full bg-gray-100 rounded-full h-2">
               <div
+                id="captureProgressBar"
                 class="bg-primary h-2 rounded-full w-0 transition-all duration-300"
               ></div>
             </div>
@@ -222,63 +228,62 @@ endblock %} {% block main %}
     </div>
   </form>
 </main>
-
 <script>
-  document.addEventListener("DOMContentLoaded", function () {
-    // Start Face Capture Button ko dhoondna uski text se
-    const captureBtn = Array.from(document.querySelectorAll("button")).find(
-      (el) => el.textContent.includes("Start Face Capture")
-    );
+  const captureButton = document.getElementById("startFaceCapture");
+  const studentIdInput = document.getElementById("studentId");
+  const previewImage = document.getElementById("registrationPreview");
+  const statusText = document.getElementById("captureStatusText");
+  const progressBar = document.getElementById("captureProgressBar");
+  const captureEndpoint = "{{ url_for('api.capture_student_face') }}";
+  const targetImages = {{ images_per_student }};
+  const cameraReleaseDelayMs = {{ capture_release_delay_ms }};
 
-    if (captureBtn) {
-      captureBtn.addEventListener("click", function (e) {
-        e.preventDefault();
+  function setCaptureProgress(captured, target) {
+    const safeTarget = Math.max(target, targetImages);
+    const percent = safeTarget
+      ? Math.min(100, Math.round((captured / safeTarget) * 100))
+      : 0;
+    statusText.textContent = `Captured: ${captured} / ${safeTarget} images`;
+    progressBar.style.width = `${percent}%`;
+  }
 
-        // Student ID ki input field se value uthana
-        const studentIdInput = document.querySelector(
-          'input[name="student_id"]'
-        );
-        const studentId = studentIdInput ? studentIdInput.value.trim() : "";
+  function restorePreview() {
+    if (!previewImage.getAttribute("src")) {
+      previewImage.setAttribute("src", previewImage.dataset.src);
+    }
+  }
 
-        if (!studentId) {
-          alert(
-            'Boss, pehle "Student ID / Roll Number" likho taake folder ban sakay!'
-          );
-          return;
-        }
-
-        // Button ko loading state me dalna
-        captureBtn.disabled = true;
-        captureBtn.innerHTML = `<span class="material-symbols-outlined animate-spin">sync</span> Capturing Face...`;
-
-        // Backend API ko hit marna taake 30 images capture hon
-        fetch(`/api/v1/capture?student_id=${encodeURIComponent(studentId)}`)
-          .then((response) => response.json())
-          .then((data) => {
-            if (data.status === "success" || data.success) {
-              alert(
-                data.message ||
-                  "30 Images successfully capture ho chuki hain! Ab Save Registration daba do."
-              );
-              captureBtn.innerHTML = `<span class="material-symbols-outlined">check_circle</span> Capture Complete`;
-              captureBtn.classList.remove("bg-primary");
-              captureBtn.classList.add("bg-emerald-600");
-            } else {
-              alert("Error: " + data.message);
-              resetButton();
-            }
-          })
-          .catch((err) => {
-            console.error(err);
-            alert("Backend API hit nahi ho saki ya koi error aaya!");
-            resetButton();
-          });
-      });
+  captureButton.addEventListener("click", async () => {
+    const studentId = studentIdInput.value.trim();
+    if (!studentId) {
+      statusText.textContent = "Enter a Student ID before capture.";
+      studentIdInput.focus();
+      return;
     }
 
-    function resetButton() {
-      captureBtn.disabled = false;
-      captureBtn.innerHTML = `<span class="material-symbols-outlined">videocam</span> Start Face Capture`;
+    captureButton.disabled = true;
+    previewImage.removeAttribute("src");
+    statusText.textContent = "Starting camera capture...";
+
+    await new Promise((resolve) => setTimeout(resolve, cameraReleaseDelayMs));
+
+    try {
+      const response = await fetch(
+        `${captureEndpoint}?student_id=${encodeURIComponent(studentId)}`
+      );
+      const payload = await response.json();
+      setCaptureProgress(payload.captured || 0, payload.target || targetImages);
+      statusText.textContent = payload.message || "Capture finished.";
+      if (response.ok) {
+        captureButton.innerHTML = `<span class="material-symbols-outlined">check_circle</span> Capture Complete`;
+        captureButton.classList.remove("bg-primary");
+        captureButton.classList.add("bg-emerald-600");
+      }
+    } catch (error) {
+      statusText.textContent = "Capture request failed. Check the backend terminal.";
+    } finally {
+      restorePreview();
+      captureButton.disabled = false;
     }
   });
 </script>

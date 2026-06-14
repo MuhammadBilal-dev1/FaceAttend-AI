@@ -22,7 +22,9 @@ class _FakeCascade:
         """Return ``False`` so the feed accepts this fake cascade."""
         return False
 
-    def detectMultiScale(self, *args: Any, **kwargs: Any) -> List[Tuple[int, int, int, int]]:  # noqa: N802
+    def detectMultiScale(  # noqa: N802 - mirrors cv2 API
+        self, *args: Any, **kwargs: Any
+    ) -> List[Tuple[int, int, int, int]]:
         """Return one stable face box."""
         return [(20, 20, 160, 160)]
 
@@ -74,6 +76,29 @@ def test_student_validation_errors(client):
     client.post("/api/v1/students", json=STUDENT)
     assert client.post("/api/v1/students", json=STUDENT).status_code == 400         # duplicate
     assert client.delete("/api/v1/students/ghost").status_code == 404
+
+
+def test_capture_endpoint_saves_faces(auth_client, app, fake_camera_factory, monkeypatch):
+    fake_camera_factory(monkeypatch, max_reads=500)
+    response = auth_client.get("/api/v1/capture?student_id=alice")
+    assert response.status_code == 200
+    body = response.get_json()
+    assert body["complete"] is True
+    assert body["captured"] == body["target"]
+    raw_dir = app.extensions["faceattend"].config.get_path("paths.raw_faces_dir")
+    assert len(list((raw_dir / "alice").glob("*.png"))) == body["target"]
+
+
+def test_capture_endpoint_reports_camera_busy(auth_client, app, fake_camera_factory, monkeypatch):
+    from src.utils.camera import camera_handle
+
+    fake_camera_factory(monkeypatch, max_reads=500)
+    svc = app.extensions["faceattend"]
+    svc.config._data["ui"]["registration_capture"]["camera_lock_timeout_seconds"] = 0.01
+    with camera_handle(svc.config):
+        response = auth_client.get("/api/v1/capture?student_id=alice")
+    assert response.status_code == 409
+    assert response.get_json()["error"] == "CameraBusy"
 
 
 def test_non_object_json_body_returns_400_not_500(client):

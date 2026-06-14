@@ -49,6 +49,7 @@ dataset:
   face_size: 200             # output square face side, px
   blur_threshold: 100.0      # min Laplacian variance; below => rejected as blurry
   capture_interval_frames: 5 # save 1 face every N validated frames
+  capture_max_frames: 600    # stop a web capture attempt after this many reads
   warmup_frames: 10          # frames to skip while camera auto-exposes
   jpeg_quality: 95
   image_extension: ".png"
@@ -156,3 +157,6 @@ ui:
     overlay_shadow_offset: 2
     overlay_font_scale: 0.7
     overlay_font_thickness: 2
+  registration_capture:
+    camera_release_delay_ms: 250
+    camera_lock_timeout_seconds: 3.0

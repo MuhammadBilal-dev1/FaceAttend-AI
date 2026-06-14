@@ -12,7 +12,6 @@ import csv
 import functools
 import glob
 import json
-import os
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Callable, Dict, Generator, List, Optional, Tuple
@@ -29,6 +28,7 @@ from src.app import services
 from src.attendance.session import SessionError
 from src.core.model_store import ModelStoreError
 from src.dataset.students import StudentError
+from src.utils.camera import CameraBusyError, CameraOpenError, camera_handle
 from src.utils.image_utils import BoundingBox, draw_label_box, normalise_face
 from src.utils.logger import get_logger
 
@@ -64,7 +64,6 @@ _HAAR_CASCADE_FILENAME = "haarcascade_frontalface_default.xml"
 _MJPEG_MIMETYPE = "multipart/x-mixed-replace; boundary=frame"
 _MJPEG_FRAME_PREFIX = b"--frame\r\nContent-Type: image/jpeg\r\n\r\n"
 _MJPEG_FRAME_SUFFIX = b"\r\n"
-_WINDOWS_OS_NAME = "nt"
 
 
 def login_required(view: Callable) -> Callable:
@@ -202,8 +201,19 @@ def register() -> ResponseReturnValue:
         "student-registration.html",
         departments=DEPARTMENTS,
         years=YEARS,
-        images_per_student=svc.config.get_int("dataset.images_per_student", 30),
+        images_per_student=svc.config.get_int("dataset.images_per_student"),
+        capture_release_delay_ms=svc.config.get_int(
+            "ui.registration_capture.camera_release_delay_ms"
+        ),
     )
+
+
+@ui_bp.get("/register/video_feed")
+@login_required
+def register_video_feed() -> Response:
+    """Stream a registration camera preview with face boxes."""
+    svc = services()
+    return Response(_generate_registration_frames(svc), mimetype=_MJPEG_MIMETYPE)
 
 
 # -- Live attendance ----------------------------------------------------------
@@ -287,90 +297,88 @@ def end_session() -> ResponseReturnValue:
 
 def _generate_video_frames(svc: Any) -> Generator[bytes, None, None]:
     """Yield MJPEG frames from OpenCV with safe model and camera fallbacks."""
-    camera = _open_camera(svc)
     cascade, detector_error = _load_haar_cascade(svc)
     recogniser, label_names, model_error = _load_lbph_model(svc)
     marked_student_ids: set[str] = set()
     active_session_id: Optional[str] = None
 
     try:
-        if not _camera_is_open(camera):
-            messages = ["Camera unavailable or already in use"]
-            if detector_error:
-                messages.append(detector_error)
-            if model_error:
-                messages.append(model_error)
-            encoded = _mjpeg_frame(svc, _fallback_frame(svc, messages))
-            if encoded:
-                yield encoded
-            return
+        with camera_handle(svc.config) as camera:
+            while True:
+                ok, frame = _read_camera_frame(camera)
+                if not ok or frame is None:
+                    encoded = _mjpeg_frame(svc, _fallback_frame(svc, ["Camera disconnected"]))
+                    if encoded:
+                        yield encoded
+                    return
 
-        while True:
-            ok, frame = _read_camera_frame(camera)
-            if not ok or frame is None:
-                encoded = _mjpeg_frame(svc, _fallback_frame(svc, ["Camera disconnected"]))
+                current_session_id = _active_session_id(svc)
+                if current_session_id != active_session_id:
+                    marked_student_ids.clear()
+                    active_session_id = current_session_id
+
+                overlay_messages = _frame_status_messages(svc, detector_error, model_error)
+                if cascade is not None and recogniser is not None:
+                    overlay_messages.extend(
+                        _annotate_recognised_faces(
+                            svc, frame, cascade, recogniser, label_names, marked_student_ids
+                        )
+                    )
+                if overlay_messages:
+                    _draw_overlay_messages(svc, frame, overlay_messages)
+
+                encoded = _mjpeg_frame(svc, frame)
                 if encoded:
                     yield encoded
-                return
-
-            current_session_id = _active_session_id(svc)
-            if current_session_id != active_session_id:
-                marked_student_ids.clear()
-                active_session_id = current_session_id
-
-            overlay_messages = _frame_status_messages(svc, detector_error, model_error)
-            if cascade is not None and recogniser is not None:
-                overlay_messages.extend(
-                    _annotate_recognised_faces(
-                        svc, frame, cascade, recogniser, label_names, marked_student_ids
-                    )
-                )
-            if overlay_messages:
-                _draw_overlay_messages(svc, frame, overlay_messages)
-
-            encoded = _mjpeg_frame(svc, frame)
-            if encoded:
-                yield encoded
-    finally:
-        _release_camera(camera)
+    except (CameraBusyError, CameraOpenError) as exc:
+        encoded = _mjpeg_frame(svc, _fallback_frame(svc, [str(exc)]))
+        if encoded:
+            yield encoded
 
 
-def _open_camera(svc: Any) -> Any:
-    """Open the configured camera, using DirectShow on Windows when enabled."""
-    index = svc.config.get_int("ui.video_feed.camera_index")
-    prefer_directshow = svc.config.get_bool("ui.video_feed.prefer_directshow")
-    if os.name == _WINDOWS_OS_NAME and prefer_directshow:
-        camera = cv2.VideoCapture(index, cv2.CAP_DSHOW)
-    else:
-        camera = cv2.VideoCapture(index)
+def _generate_registration_frames(svc: Any) -> Generator[bytes, None, None]:
+    """Yield registration preview frames without marking attendance."""
+    cascade, detector_error = _load_haar_cascade(svc)
+    try:
+        with camera_handle(svc.config) as camera:
+            while True:
+                ok, frame = _read_camera_frame(camera)
+                if not ok or frame is None:
+                    encoded = _mjpeg_frame(svc, _fallback_frame(svc, ["Camera disconnected"]))
+                    if encoded:
+                        yield encoded
+                    return
+                if cascade is not None:
+                    _annotate_preview_faces(svc, frame, cascade)
+                if detector_error:
+                    _draw_overlay_messages(svc, frame, [detector_error])
+                encoded = _mjpeg_frame(svc, frame)
+                if encoded:
+                    yield encoded
+    except (CameraBusyError, CameraOpenError) as exc:
+        encoded = _mjpeg_frame(svc, _fallback_frame(svc, [str(exc)]))
+        if encoded:
+            yield encoded
 
-    _set_capture_property(
-        camera, cv2.CAP_PROP_FRAME_WIDTH, svc.config.get_int("ui.video_feed.frame_width")
-    )
-    _set_capture_property(
-        camera, cv2.CAP_PROP_FRAME_HEIGHT, svc.config.get_int("ui.video_feed.frame_height")
-    )
-    _set_capture_property(camera, cv2.CAP_PROP_FPS, svc.config.get_int("ui.video_feed.target_fps"))
-    return camera
 
-
-def _set_capture_property(camera: Any, prop: int, value: int) -> None:
-    """Best-effort OpenCV camera-property setter."""
-    if value <= 0 or not hasattr(camera, "set"):
+def _annotate_preview_faces(svc: Any, frame: np.ndarray, cascade: Any) -> None:
+    """Draw face boxes on registration-preview frames."""
+    try:
+        gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+        gray = cv2.equalizeHist(gray)
+        faces = cascade.detectMultiScale(
+            gray,
+            scaleFactor=svc.config.get_float("detection.haar_scale_factor"),
+            minNeighbors=svc.config.get_int("detection.haar_min_neighbors"),
+            minSize=_haar_min_size(svc),
+        )
+    except cv2.error as exc:
+        logger.error("Registration preview detection failed: %s", exc)
         return
-    try:
-        camera.set(prop, value)
-    except (AttributeError, cv2.error) as exc:
-        logger.debug("Could not set camera property %s=%s: %s", prop, value, exc)
-
-
-def _camera_is_open(camera: Any) -> bool:
-    """Return whether an OpenCV camera object reports as opened."""
-    try:
-        return bool(camera.isOpened())
-    except (AttributeError, cv2.error) as exc:
-        logger.error("Could not query camera state: %s", exc)
-        return False
+    color = _bgr(svc, "ui.video_feed.recognized_color")
+    thickness = _box_thickness(svc)
+    for bbox in _normalise_bboxes(faces):
+        draw_label_box(frame, bbox, "Ready", color, thickness)
 
 
 def _read_camera_frame(camera: Any) -> Tuple[bool, Optional[np.ndarray]]:
@@ -381,16 +389,6 @@ def _read_camera_frame(camera: Any) -> Tuple[bool, Optional[np.ndarray]]:
         logger.error("Could not read from camera: %s", exc)
         return False, None
     return bool(ok), frame if isinstance(frame, np.ndarray) else None
-
-
-def _release_camera(camera: Any) -> None:
-    """Release an OpenCV camera object if it exposes ``release``."""
-    if not hasattr(camera, "release"):
-        return
-    try:
-        camera.release()
-    except (AttributeError, cv2.error) as exc:
-        logger.debug("Could not release camera: %s", exc)
 
 
 def _load_haar_cascade(svc: Any) -> Tuple[Optional[Any], Optional[str]]:

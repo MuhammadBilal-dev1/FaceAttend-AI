@@ -68,6 +68,7 @@ def _exists(relpath: str) -> bool:
 _CORE_PATHS = [
     "config.yaml", "requirements.txt", ".gitignore",
     "src/utils/config.py", "src/utils/logger.py", "src/utils/image_utils.py",
+    "src/utils/camera.py",
     "src/core/detector.py", "src/core/recogniser.py", "src/core/model_store.py",
     "src/dataset/validator.py", "src/dataset/capture.py", "src/dataset/students.py",
     "scripts/train.py", "scripts/verify.py",
@@ -89,6 +90,7 @@ _MODULES = [
     ("src.utils.config", "src/utils/config.py"),
     ("src.utils.logger", "src/utils/logger.py"),
     ("src.utils.image_utils", "src/utils/image_utils.py"),
+    ("src.utils.camera", "src/utils/camera.py"),
     ("src.core.detector", "src/core/detector.py"),
     ("src.core.recogniser", "src/core/recogniser.py"),
     ("src.core.model_store", "src/core/model_store.py"),

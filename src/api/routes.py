@@ -9,18 +9,20 @@ from __future__ import annotations
 
 from datetime import datetime
 from pathlib import Path
-from typing import Tuple
+from typing import Optional, Tuple
 
+import cv2
+import numpy as np
 from flask import Blueprint, abort, jsonify, request, send_file
 from werkzeug.exceptions import HTTPException
 
 from src.app import services
 from src.attendance.session import SessionError
 from src.core.recogniser import FaceRecogniserError
+from src.dataset.capture import CaptureError, CaptureResult, DatasetCapture
 from src.dataset.students import StudentError
+from src.utils.camera import CameraBusyError, CameraOpenError, camera_handle
 from src.utils.logger import get_logger
-import cv2
-import os
 
 logger = get_logger(__name__)
 
@@ -80,6 +82,43 @@ def create_student() -> JsonResponse:
     return jsonify(record), 201
 
 
+@api_bp.get("/capture")
+def capture_student_face() -> JsonResponse:
+    """Capture face images for one student into the training dataset."""
+    student_id = request.args.get("student_id", "").strip()
+    if not student_id:
+        return jsonify({"error": "BadRequest", "message": "student_id is required"}), 400
+
+    svc = services()
+    capture = DatasetCapture(svc.config)
+    target = svc.config.get_int("dataset.images_per_student")
+    try:
+        result = _capture_faces_for_student(svc, capture, student_id, target)
+    except CameraBusyError as exc:
+        return jsonify({"error": "CameraBusy", "message": str(exc)}), 409
+    except CameraOpenError as exc:
+        return jsonify({"error": "CameraUnavailable", "message": str(exc)}), 503
+    except CaptureError as exc:
+        logger.error("Capture failed for student %s: %s", student_id, exc)
+        return jsonify({"error": "CaptureError", "message": str(exc)}), 500
+
+    payload = {
+        "student_id": result.student_id,
+        "target": result.target,
+        "captured": result.saved_count,
+        "complete": result.complete,
+        "directory": str(result.directory),
+        "files": [path.name for path in result.saved],
+    }
+    if not result.complete:
+        payload["message"] = (
+            f"Only {result.saved_count} of {result.target} valid face images were captured"
+        )
+        return jsonify(payload), 422
+    payload["message"] = f"{result.saved_count} face images captured successfully"
+    return jsonify(payload), 200
+
+
 @api_bp.delete("/students/<student_id>")
 def delete_student(student_id: str) -> JsonResponse:
     """Delete a student record."""
@@ -88,6 +127,71 @@ def delete_student(student_id: str) -> JsonResponse:
         abort(404, description=f"Student '{student_id}' not found")
     svc.refresh_roster()
     return jsonify({"deleted": student_id}), 200
+
+
+def _capture_faces_for_student(
+    svc,
+    capture: DatasetCapture,
+    student_id: str,
+    target: int,
+) -> CaptureResult:
+    """Capture validated face crops for ``student_id`` from the shared camera.
+
+    Args:
+        svc: Application services container.
+        capture: Dataset capture processor.
+        student_id: Student identifier used for the output folder.
+        target: Number of valid face crops to save.
+
+    Returns:
+        A capture summary with saved file paths.
+
+    Raises:
+        CameraBusyError: If another route owns the camera.
+        CameraOpenError: If OpenCV cannot open the camera.
+        CaptureError: If a frame or file-write operation fails unexpectedly.
+    """
+    result = CaptureResult(
+        student_id=student_id,
+        target=target,
+        directory=capture.student_dir(student_id),
+    )
+    max_frames = svc.config.get_int("dataset.capture_max_frames")
+    warmup_frames = svc.config.get_int("dataset.warmup_frames")
+    lock_timeout = svc.config.get_float("ui.registration_capture.camera_lock_timeout_seconds")
+
+    with camera_handle(svc.config, timeout_seconds=lock_timeout) as camera:
+        for _ in range(warmup_frames):
+            _read_camera_frame(camera)
+
+        frame_index = 0
+        while result.saved_count < target and frame_index < max_frames:
+            frame = _read_camera_frame(camera)
+            if frame is None:
+                logger.warning("Camera read failed during dataset capture for %s", student_id)
+                break
+            frame_index += 1
+            if frame_index % capture.capture_interval != 0:
+                continue
+
+            face = capture.process_frame(frame)
+            if face is None:
+                continue
+
+            path = capture.save_face(student_id, face, result.saved_count)
+            result.saved.append(path)
+
+    logger.info("Captured %d/%d faces for student %s", result.saved_count, target, student_id)
+    return result
+
+
+def _read_camera_frame(camera) -> Optional[np.ndarray]:
+    """Read one OpenCV frame, returning ``None`` if the stream is exhausted."""
+    try:
+        ok, frame = camera.read()
+    except cv2.error as exc:
+        raise CaptureError(f"Could not read from camera: {exc}") from exc
+    return frame if ok and isinstance(frame, np.ndarray) else None
 
 
 # -- Training -----------------------------------------------------------------
@@ -240,68 +344,3 @@ def _parse_month(value: str) -> datetime:
         return datetime.strptime(value, "%Y-%m")
     except ValueError:
         abort(400, description=f"Invalid month '{value}', expected YYYY-MM")
-
-
-# ==========================================
-# 📹 NEW FACE CAPTURE API FOR REGISTRATION
-# ==========================================
-
-@api_bp.get("/capture")
-def capture_student_face():
-    """Capture 30 grayscale images of a student's face for training dataset."""
-    student_id = request.args.get("student_id", "").strip()
-    if not student_id:
-        return jsonify({"error": "BadRequest", "message": "Student ID missing hai boss!"}), 400
-
-    svc = services()
-    # Path configuration validation
-    dataset_dir = svc.config.get_path("paths.dataset_dir") or "./data/dataset"
-    student_folder = os.path.join(str(dataset_dir), student_id)
-    
-    # Folder structural layout hierarchy creation
-    if not os.path.exists(student_folder):
-        os.makedirs(student_folder)
-
-    # Windows fast streaming configuration capture channel
-    camera = cv2.VideoCapture(0, cv2.CAP_DSHOW)
-    if not camera.isOpened():
-        return jsonify({"error": "InternalServerError", "message": "Camera open nahi ho saka, check karein ke kahin aur to use nahi ho raha."}), 500
-
-    # Local Haar Cascade weights verification
-    cascade_path = cv2.data.haarcascades + "haarcascade_frontalface_default.xml"
-    face_cascade = cv2.CascadeClassifier(cascade_path)
-
-    count = 0
-    max_images = svc.config.get_int("dataset.images_per_student", 30)
-    
-    # 30 Frames face frame analytical execution parsing loop
-    while count < max_images:
-        ok, frame = camera.read()
-        if not ok:
-            break
-        
-        gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
-        faces = face_cascade.detectMultiScale(gray, scaleFactor=1.3, minNeighbors=5)
-        
-        for (x, y, w, h) in faces:
-            count += 1
-            # Face dimension slicing computation matrix
-            face_img = gray[y:y+h, x:x+w]
-            face_size = svc.config.get_int("dataset.face_size", 100)
-            face_img = cv2.resize(face_img, (face_size, face_size))
-            
-            # Local disk synchronization image writer
-            img_path = os.path.join(student_folder, f"{count}.jpg")
-            cv2.imwrite(img_path, face_img)
-            break 
-            
-        if cv2.waitKey(1) & 0xFF == ord('q'):
-            break
-
-    camera.release()
-    cv2.destroyAllWindows()
-
-    if count >= max_images:
-        return jsonify({"status": "success", "message": f"{max_images} Images dataset folder me generate ho chuki hain!"}), 200
-    else:
-        return jsonify({"error": "RuntimeError", "message": f"Sirf {count} images capture huin, dobara try karein!"}), 500
