@@ -192,8 +192,8 @@ def register() -> ResponseReturnValue:
         try:
             svc.students.add(record)
             svc.refresh_roster()
-            flash(f"Registered {record['name']} ({record['id']}). "
-                  f"Capture faces with: python -m scripts.capture {record['id']}", "success")
+            # In-memory local system backup feedback route trigger
+            flash(f"Registered {record['name']} ({record['id']}) successfully!", "success")
             return redirect(url_for("ui.dashboard"))
         except StudentError as exc:
             flash(str(exc), "error")
@@ -852,3 +852,27 @@ def _recent_session_rows(svc) -> List[Dict]:
                 for row in _read_rows(files[0])
             ]
     return []
+
+
+@ui_bp.route('/register_video_feed')
+@login_required
+def register_video_feed() -> Response:
+    """Stream raw webcam frames for student face registration."""
+    def gen_registration_frames():
+        camera = cv2.VideoCapture(0, cv2.CAP_DSHOW)
+        if not camera.isOpened():
+            return
+
+        while True:
+            success, frame = camera.read()
+            if not success:
+                break
+            else:
+                ret, buffer = cv2.imencode('.jpg', frame)
+                if not ret:
+                    continue
+                yield (b'--frame\r\n'
+                       b'Content-Type: image/jpeg\r\n\r\n' + buffer.tobytes() + b'\r\n')
+        camera.release()
+
+    return Response(gen_registration_frames(), mimetype='multipart/x-mixed-replace; boundary=frame')

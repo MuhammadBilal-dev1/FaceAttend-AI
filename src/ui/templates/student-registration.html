@@ -1,26 +1,42 @@
-{% extends "base.html" %}
-
-{% block title %}Register Student · {{ brand_name }}{% endblock %}
-
-{% block main %}
+{% extends "base.html" %} {% block title %}Register Student · {{ brand_name }}{%
+endblock %} {% block main %}
 <main class="max-w-[1440px] mx-auto px-4 md:px-container-padding py-12">
   <div class="mb-12 text-center">
-    <h1 class="text-4xl font-bold text-on-surface mb-2">Register New Student</h1>
-    <p class="text-lg text-on-surface-variant max-w-2xl mx-auto">Enroll a new student into the {{ brand_name }} system. Complete the personal details and capture required facial biometric data.</p>
+    <h1 class="text-4xl font-bold text-on-surface mb-2">
+      Register New Student
+    </h1>
+    <p class="text-lg text-on-surface-variant max-w-2xl mx-auto">
+      Enroll a new student into the {{ brand_name }} system. Complete the
+      personal details and capture required facial biometric data.
+    </p>
   </div>
 
-  <form method="POST" action="{{ url_for('ui.register') }}" class="max-w-4xl mx-auto bg-white rounded-lg border border-outline p-section-padding md:p-12">
+  <form
+    method="POST"
+    action="{{ url_for('ui.register') }}"
+    class="max-w-4xl mx-auto bg-white rounded-lg border border-outline p-section-padding md:p-12"
+  >
     <!-- Stepper -->
     <div class="flex items-center justify-center mb-12">
       <div class="flex items-center gap-4">
         <div class="flex items-center gap-2">
-          <div class="w-8 h-8 rounded-full bg-primary text-white flex items-center justify-center text-sm font-bold">1</div>
+          <div
+            class="w-8 h-8 rounded-full bg-primary text-white flex items-center justify-center text-sm font-bold"
+          >
+            1
+          </div>
           <span class="text-sm font-medium text-primary">Personal Details</span>
         </div>
         <div class="w-16 h-px bg-outline"></div>
         <div class="flex items-center gap-2">
-          <div class="w-8 h-8 rounded-full bg-gray-100 text-on-surface-variant flex items-center justify-center text-sm font-bold">2</div>
-          <span class="text-sm font-medium text-on-surface-variant">Face Capture</span>
+          <div
+            class="w-8 h-8 rounded-full bg-gray-100 text-on-surface-variant flex items-center justify-center text-sm font-bold"
+          >
+            2
+          </div>
+          <span class="text-sm font-medium text-on-surface-variant"
+            >Face Capture</span
+          >
         </div>
       </div>
     </div>
@@ -29,46 +45,92 @@
       <!-- Left Column: Student Information -->
       <div class="flex flex-col gap-6">
         <div>
-          <h2 class="text-xl font-bold text-on-surface mb-1">Student Information</h2>
-          <p class="text-sm text-on-surface-variant mb-6">Enter the academic and personal details as they appear on official records.</p>
+          <h2 class="text-xl font-bold text-on-surface mb-1">
+            Student Information
+          </h2>
+          <p class="text-sm text-on-surface-variant mb-6">
+            Enter the academic and personal details as they appear on official
+            records.
+          </p>
         </div>
 
         <div class="flex flex-col gap-2">
-          <label class="text-sm font-medium text-on-surface" for="studentName">Full Name</label>
-          <input class="w-full bg-white border border-gray-300 rounded-lg px-3 py-2 text-base text-on-surface transition-all focus:border-primary" id="studentName" name="name" placeholder="e.g. Jane Doe" type="text" required/>
+          <label class="text-sm font-medium text-on-surface" for="studentName"
+            >Full Name</label
+          >
+          <input
+            class="w-full bg-white border border-gray-300 rounded-lg px-3 py-2 text-base text-on-surface transition-all focus:border-primary"
+            id="studentName"
+            name="name"
+            placeholder="e.g. Jane Doe"
+            type="text"
+            required
+          />
         </div>
 
         <div class="flex flex-col gap-2">
-          <label class="text-sm font-medium text-on-surface" for="studentId">Student ID / Roll Number</label>
-          <input class="w-full bg-white border border-gray-300 rounded-lg px-3 py-2 text-base text-on-surface transition-all focus:border-primary" id="studentId" name="student_id" placeholder="e.g. CS-2023-045" type="text" required/>
+          <label class="text-sm font-medium text-on-surface" for="studentId"
+            >Student ID / Roll Number</label
+          >
+          <input
+            class="w-full bg-white border border-gray-300 rounded-lg px-3 py-2 text-base text-on-surface transition-all focus:border-primary"
+            id="studentId"
+            name="student_id"
+            placeholder="e.g. CS-2023-045"
+            type="text"
+            required
+          />
         </div>
 
         <div class="flex flex-col gap-2">
-          <label class="text-sm font-medium text-on-surface" for="department">Department</label>
-          <select class="w-full bg-white border border-gray-300 rounded-lg px-3 py-2 text-base text-on-surface transition-all focus:border-primary" id="department" name="department">
+          <label class="text-sm font-medium text-on-surface" for="department"
+            >Department</label
+          >
+          <select
+            class="w-full bg-white border border-gray-300 rounded-lg px-3 py-2 text-base text-on-surface transition-all focus:border-primary"
+            id="department"
+            name="department"
+          >
             <option value="">Select Department</option>
             {% for d in departments %}
-              <option value="{{ d.value }}">{{ d.label }}</option>
+            <option value="{{ d.value }}">{{ d.label }}</option>
             {% endfor %}
           </select>
         </div>
 
         <div class="flex flex-col gap-2">
-          <label class="text-sm font-medium text-on-surface" for="email">University Email</label>
-          <input class="w-full bg-white border border-gray-300 rounded-lg px-3 py-2 text-base text-on-surface transition-all focus:border-primary" id="email" name="email" placeholder="jane.doe@university.edu" type="email"/>
+          <label class="text-sm font-medium text-on-surface" for="email"
+            >University Email</label
+          >
+          <input
+            class="w-full bg-white border border-gray-300 rounded-lg px-3 py-2 text-base text-on-surface transition-all focus:border-primary"
+            id="email"
+            name="email"
+            placeholder="jane.doe@university.edu"
+            type="email"
+          />
         </div>
 
         <div class="flex flex-col gap-2">
-          <label class="text-sm font-medium text-on-surface" for="yearOfStudy">Year of Study</label>
-          <select class="w-full bg-white border border-gray-300 rounded-lg px-3 py-2 text-base text-on-surface transition-all focus:border-primary" id="yearOfStudy" name="year">
+          <label class="text-sm font-medium text-on-surface" for="yearOfStudy"
+            >Year of Study</label
+          >
+          <select
+            class="w-full bg-white border border-gray-300 rounded-lg px-3 py-2 text-base text-on-surface transition-all focus:border-primary"
+            id="yearOfStudy"
+            name="year"
+          >
             <option value="">Select Year</option>
             {% for y in years %}
-              <option value="{{ y.value }}">{{ y.label }}</option>
+            <option value="{{ y.value }}">{{ y.label }}</option>
             {% endfor %}
           </select>
         </div>
 
-        <button type="button" class="w-full bg-primary text-white font-bold py-3 px-6 rounded-lg hover:opacity-90 transition-all flex items-center justify-center gap-2 mt-4 shadow-sm">
+        <button
+          type="button"
+          class="w-full bg-primary text-white font-bold py-3 px-6 rounded-lg hover:opacity-90 transition-all flex items-center justify-center gap-2 mt-4 shadow-sm"
+        >
           <span class="material-symbols-outlined">videocam</span>
           Start Face Capture
         </button>
@@ -77,41 +139,63 @@
       <!-- Right Column: Biometric Capture -->
       <div class="flex flex-col h-full">
         <div class="mb-4">
-          <h2 class="text-xl font-bold text-on-surface mb-1">Biometric Capture</h2>
-          <p class="text-sm text-on-surface-variant">Position face within the frame. Ensure good lighting.</p>
+          <h2 class="text-xl font-bold text-on-surface mb-1">
+            Biometric Capture
+          </h2>
+          <p class="text-sm text-on-surface-variant">
+            Position face within the frame. Ensure good lighting.
+          </p>
         </div>
 
         <!-- Camera Feed -->
-        <div class="relative flex-1 min-h-[300px] bg-inverse-surface rounded-lg overflow-hidden border border-outline flex items-center justify-center">
-          <div class="aspect-[4/3] w-full bg-inverse-surface flex items-center justify-center relative">
-            <div class="w-full h-full bg-inverse-surface" aria-hidden="true"></div>
-            <div class="absolute inset-0 flex flex-col items-center justify-center">
-              <div class="w-48 h-48 rounded-full border-2 border-dashed border-white/50 flex items-center justify-center">
-                <span class="text-white/70 text-xs text-center px-4">Position face here</span>
-              </div>
-            </div>
-            <div class="absolute top-4 right-4 z-20 flex items-center gap-2 bg-slate-900/80 backdrop-blur-sm px-3 py-1.5 rounded-full border border-slate-700">
-              <div class="w-2 h-2 rounded-full bg-green-400"></div>
-              <span class="text-xs font-medium text-white">Camera Ready</span>
-            </div>
+        <div
+          class="relative w-full aspect-square max-w-md mx-auto bg-slate-900 rounded-2xl overflow-hidden shadow-inner border border-slate-800 group"
+        >
+          <img
+            src="{{ url_for('ui.register_video_feed') }}"
+            class="w-full h-full object-cover"
+            alt="Biometric Live Feed"
+          />
+
+          <div
+            class="absolute inset-0 border-2 border-dashed border-white/30 rounded-full m-8 flex items-center justify-center pointer-events-none animate-pulse"
+          >
+            <span
+              class="text-xs text-white/60 font-medium tracking-wider uppercase bg-slate-950/80 px-3 py-1.5 rounded-full backdrop-blur-sm"
+            >
+              Position face here
+            </span>
+          </div>
+
+          <div
+            class="absolute top-4 right-4 flex items-center gap-1.5 bg-emerald-500/90 text-white text-xs font-semibold px-2.5 py-1 rounded-full shadow-sm backdrop-blur-sm animate-fade-in"
+          >
+            <span class="w-2 h-2 rounded-full bg-white animate-ping"></span>
+            Camera Ready
           </div>
         </div>
 
         <!-- Capture Status -->
         <div class="mt-6 flex flex-col gap-4">
           <div>
-            <div class="flex justify-between text-xs font-medium text-on-surface-variant mb-1">
+            <div
+              class="flex justify-between text-xs font-medium text-on-surface-variant mb-1"
+            >
               <span>Captured: 0 / {{ images_per_student }} images</span>
             </div>
             <div class="w-full bg-gray-100 rounded-full h-2">
-              <div class="bg-primary h-2 rounded-full w-0 transition-all duration-300"></div>
+              <div
+                class="bg-primary h-2 rounded-full w-0 transition-all duration-300"
+              ></div>
             </div>
           </div>
 
           <!-- Thumbnail Strip -->
           <div class="grid grid-cols-5 gap-2">
             {% for _ in range(5) %}
-            <div class="aspect-square bg-gray-50 rounded border border-dashed border-outline flex items-center justify-center">
+            <div
+              class="aspect-square bg-gray-50 rounded border border-dashed border-outline flex items-center justify-center"
+            >
               <span class="material-symbols-outlined text-gray-300">image</span>
             </div>
             {% endfor %}
@@ -121,12 +205,81 @@
     </div>
 
     <!-- Footer Actions -->
-    <div class="mt-12 pt-6 border-t border-outline flex justify-between items-center">
-      <a href="{{ url_for('ui.dashboard') }}" class="text-sm font-medium text-on-surface-variant hover:text-on-surface px-4 py-2 transition-colors">Cancel</a>
-      <button type="submit" class="bg-white border border-outline text-primary font-bold py-2 px-6 rounded-lg hover:bg-gray-50 transition-colors">
+    <div
+      class="mt-12 pt-6 border-t border-outline flex justify-between items-center"
+    >
+      <a
+        href="{{ url_for('ui.dashboard') }}"
+        class="text-sm font-medium text-on-surface-variant hover:text-on-surface px-4 py-2 transition-colors"
+        >Cancel</a
+      >
+      <button
+        type="submit"
+        class="bg-white border border-outline text-primary font-bold py-2 px-6 rounded-lg hover:bg-gray-50 transition-colors"
+      >
         Save Registration
       </button>
     </div>
   </form>
 </main>
+
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    // Start Face Capture Button ko dhoondna uski text se
+    const captureBtn = Array.from(document.querySelectorAll("button")).find(
+      (el) => el.textContent.includes("Start Face Capture")
+    );
+
+    if (captureBtn) {
+      captureBtn.addEventListener("click", function (e) {
+        e.preventDefault();
+
+        // Student ID ki input field se value uthana
+        const studentIdInput = document.querySelector(
+          'input[name="student_id"]'
+        );
+        const studentId = studentIdInput ? studentIdInput.value.trim() : "";
+
+        if (!studentId) {
+          alert(
+            'Boss, pehle "Student ID / Roll Number" likho taake folder ban sakay!'
+          );
+          return;
+        }
+
+        // Button ko loading state me dalna
+        captureBtn.disabled = true;
+        captureBtn.innerHTML = `<span class="material-symbols-outlined animate-spin">sync</span> Capturing Face...`;
+
+        // Backend API ko hit marna taake 30 images capture hon
+        fetch(`/api/v1/capture?student_id=${encodeURIComponent(studentId)}`)
+          .then((response) => response.json())
+          .then((data) => {
+            if (data.status === "success" || data.success) {
+              alert(
+                data.message ||
+                  "30 Images successfully capture ho chuki hain! Ab Save Registration daba do."
+              );
+              captureBtn.innerHTML = `<span class="material-symbols-outlined">check_circle</span> Capture Complete`;
+              captureBtn.classList.remove("bg-primary");
+              captureBtn.classList.add("bg-emerald-600");
+            } else {
+              alert("Error: " + data.message);
+              resetButton();
+            }
+          })
+          .catch((err) => {
+            console.error(err);
+            alert("Backend API hit nahi ho saki ya koi error aaya!");
+            resetButton();
+          });
+      });
+    }
+
+    function resetButton() {
+      captureBtn.disabled = false;
+      captureBtn.innerHTML = `<span class="material-symbols-outlined">videocam</span> Start Face Capture`;
+    }
+  });
+</script>
 {% endblock %}

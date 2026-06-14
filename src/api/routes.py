@@ -19,6 +19,8 @@ from src.attendance.session import SessionError
 from src.core.recogniser import FaceRecogniserError
 from src.dataset.students import StudentError
 from src.utils.logger import get_logger
+import cv2
+import os
 
 logger = get_logger(__name__)
 
@@ -238,3 +240,68 @@ def _parse_month(value: str) -> datetime:
         return datetime.strptime(value, "%Y-%m")
     except ValueError:
         abort(400, description=f"Invalid month '{value}', expected YYYY-MM")
+
+
+# ==========================================
+# 📹 NEW FACE CAPTURE API FOR REGISTRATION
+# ==========================================
+
+@api_bp.get("/capture")
+def capture_student_face():
+    """Capture 30 grayscale images of a student's face for training dataset."""
+    student_id = request.args.get("student_id", "").strip()
+    if not student_id:
+        return jsonify({"error": "BadRequest", "message": "Student ID missing hai boss!"}), 400
+
+    svc = services()
+    # Path configuration validation
+    dataset_dir = svc.config.get_path("paths.dataset_dir") or "./data/dataset"
+    student_folder = os.path.join(str(dataset_dir), student_id)
+    
+    # Folder structural layout hierarchy creation
+    if not os.path.exists(student_folder):
+        os.makedirs(student_folder)
+
+    # Windows fast streaming configuration capture channel
+    camera = cv2.VideoCapture(0, cv2.CAP_DSHOW)
+    if not camera.isOpened():
+        return jsonify({"error": "InternalServerError", "message": "Camera open nahi ho saka, check karein ke kahin aur to use nahi ho raha."}), 500
+
+    # Local Haar Cascade weights verification
+    cascade_path = cv2.data.haarcascades + "haarcascade_frontalface_default.xml"
+    face_cascade = cv2.CascadeClassifier(cascade_path)
+
+    count = 0
+    max_images = svc.config.get_int("dataset.images_per_student", 30)
+    
+    # 30 Frames face frame analytical execution parsing loop
+    while count < max_images:
+        ok, frame = camera.read()
+        if not ok:
+            break
+        
+        gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+        faces = face_cascade.detectMultiScale(gray, scaleFactor=1.3, minNeighbors=5)
+        
+        for (x, y, w, h) in faces:
+            count += 1
+            # Face dimension slicing computation matrix
+            face_img = gray[y:y+h, x:x+w]
+            face_size = svc.config.get_int("dataset.face_size", 100)
+            face_img = cv2.resize(face_img, (face_size, face_size))
+            
+            # Local disk synchronization image writer
+            img_path = os.path.join(student_folder, f"{count}.jpg")
+            cv2.imwrite(img_path, face_img)
+            break 
+            
+        if cv2.waitKey(1) & 0xFF == ord('q'):
+            break
+
+    camera.release()
+    cv2.destroyAllWindows()
+
+    if count >= max_images:
+        return jsonify({"status": "success", "message": f"{max_images} Images dataset folder me generate ho chuki hain!"}), 200
+    else:
+        return jsonify({"error": "RuntimeError", "message": f"Sirf {count} images capture huin, dobara try karein!"}), 500
