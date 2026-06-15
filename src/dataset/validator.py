@@ -56,6 +56,12 @@ class DatasetValidator:
         self._config = config or get_config()
         self._detector = detector or FaceDetector(self._config)
         self.blur_threshold = self._config.get_float("dataset.blur_threshold", 100.0)
+        self.capture_blur_threshold = self._config.get_float(
+            "dataset.capture_blur_threshold", self.blur_threshold
+        )
+        self.capture_blur_check_enabled = self._config.get_bool(
+            "dataset.capture_blur_check_enabled", False
+        )
 
     def is_blurry(self, image: np.ndarray) -> bool:
         """Return ``True`` if ``image`` is blurrier than the configured threshold.
@@ -100,6 +106,22 @@ class DatasetValidator:
 
         focus = laplacian_variance(image)
         if focus < self.blur_threshold:
+            return ValidationResult(ok=False, reason=REASON_BLURRY, bbox=bbox, focus=focus)
+
+        return ValidationResult(ok=True, reason=REASON_OK, bbox=bbox, focus=focus)
+
+    def validate_for_capture(self, image: np.ndarray) -> ValidationResult:
+        """Validate a frame for live enrolment (blur check optional via config)."""
+        if image is None or getattr(image, "size", 0) == 0:
+            return ValidationResult(ok=False, reason=REASON_EMPTY)
+
+        bbox = self._detector.detect_largest_for_capture(image)
+        if bbox is None:
+            focus = laplacian_variance(image)
+            return ValidationResult(ok=False, reason=REASON_NO_FACE, focus=focus)
+
+        focus = laplacian_variance(image)
+        if self.capture_blur_check_enabled and focus < self.capture_blur_threshold:
             return ValidationResult(ok=False, reason=REASON_BLURRY, bbox=bbox, focus=focus)
 
         return ValidationResult(ok=True, reason=REASON_OK, bbox=bbox, focus=focus)

@@ -11,8 +11,6 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional, Tuple
 
-import cv2
-import numpy as np
 from flask import Blueprint, abort, jsonify, request, send_file
 from werkzeug.exceptions import HTTPException
 
@@ -73,13 +71,25 @@ def get_student(student_id: str) -> JsonResponse:
 def create_student() -> JsonResponse:
     """Create a new student from a JSON body (id, name, roll_no, department)."""
     payload = _json_body()
+    overwrite = request.args.get("overwrite", "").lower() in {"1", "true", "yes"}
     svc = services()
     try:
-        record = svc.students.add(payload)
+        record = svc.students.add(payload, overwrite=overwrite)
     except StudentError as exc:
         abort(400, description=str(exc))
     svc.refresh_roster()
     return jsonify(record), 201
+
+
+@api_bp.get("/students/<student_id>/faces/<path:filename>")
+def get_student_face_image(student_id: str, filename: str):
+    """Serve one enrolled face image for UI previews."""
+    svc = services()
+    raw_dir = (svc.config.get_path("paths.raw_faces_dir") / student_id).resolve()
+    image_path = (raw_dir / filename).resolve()
+    if not str(image_path).startswith(str(raw_dir)) or not image_path.is_file():
+        abort(404, description="Face image not found")
+    return send_file(image_path, download_name=image_path.name)
 
 
 @api_bp.get("/capture")
@@ -111,10 +121,12 @@ def capture_student_face() -> JsonResponse:
         "files": [path.name for path in result.saved],
     }
     if not result.complete:
+        payload["status"] = "partial"
         payload["message"] = (
             f"Only {result.saved_count} of {result.target} valid face images were captured"
         )
         return jsonify(payload), 422
+    payload["status"] = "success"
     payload["message"] = f"{result.saved_count} face images captured successfully"
     return jsonify(payload), 200
 
@@ -151,47 +163,10 @@ def _capture_faces_for_student(
         CameraOpenError: If OpenCV cannot open the camera.
         CaptureError: If a frame or file-write operation fails unexpectedly.
     """
-    result = CaptureResult(
-        student_id=student_id,
-        target=target,
-        directory=capture.student_dir(student_id),
-    )
-    max_frames = svc.config.get_int("dataset.capture_max_frames")
-    warmup_frames = svc.config.get_int("dataset.warmup_frames")
     lock_timeout = svc.config.get_float("ui.registration_capture.camera_lock_timeout_seconds")
 
     with camera_handle(svc.config, timeout_seconds=lock_timeout) as camera:
-        for _ in range(warmup_frames):
-            _read_camera_frame(camera)
-
-        frame_index = 0
-        while result.saved_count < target and frame_index < max_frames:
-            frame = _read_camera_frame(camera)
-            if frame is None:
-                logger.warning("Camera read failed during dataset capture for %s", student_id)
-                break
-            frame_index += 1
-            if frame_index % capture.capture_interval != 0:
-                continue
-
-            face = capture.process_frame(frame)
-            if face is None:
-                continue
-
-            path = capture.save_face(student_id, face, result.saved_count)
-            result.saved.append(path)
-
-    logger.info("Captured %d/%d faces for student %s", result.saved_count, target, student_id)
-    return result
-
-
-def _read_camera_frame(camera) -> Optional[np.ndarray]:
-    """Read one OpenCV frame, returning ``None`` if the stream is exhausted."""
-    try:
-        ok, frame = camera.read()
-    except cv2.error as exc:
-        raise CaptureError(f"Could not read from camera: {exc}") from exc
-    return frame if ok and isinstance(frame, np.ndarray) else None
+        return capture.capture_from_video_capture(camera, student_id, target)
 
 
 # -- Training -----------------------------------------------------------------

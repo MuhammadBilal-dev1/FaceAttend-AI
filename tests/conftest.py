@@ -131,6 +131,9 @@ def temp_config(tmp_path: Path) -> Config:
     raw.setdefault("logging", {})
     raw["logging"]["to_file"] = False
     raw["logging"]["to_console"] = False
+    raw.setdefault("dataset", {})
+    raw["dataset"]["hardware_warmup_seconds"] = 0
+    raw["dataset"]["capture_read_pool"] = 500
     config_path = tmp_path / "config.yaml"
     config_path.write_text(yaml.safe_dump(raw), encoding="utf-8")
     return Config(config_path)

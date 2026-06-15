@@ -22,6 +22,7 @@ logger = get_logger(__name__)
 
 _WINDOWS_OS_NAME = "nt"
 _CAMERA_LOCK = threading.Lock()
+_CAPTURE_PRIORITY = threading.Event()
 
 
 class CameraBusyError(RuntimeError):
@@ -30,6 +31,23 @@ class CameraBusyError(RuntimeError):
 
 class CameraOpenError(RuntimeError):
     """Raised when OpenCV cannot open the configured camera."""
+
+
+def request_capture_priority() -> None:
+    """Signal registration preview streams to release the camera immediately."""
+    _CAPTURE_PRIORITY.set()
+    logger.debug("Capture priority requested")
+
+
+def clear_capture_priority() -> None:
+    """Clear the capture-priority signal after capture completes."""
+    _CAPTURE_PRIORITY.clear()
+    logger.debug("Capture priority cleared")
+
+
+def capture_priority_active() -> bool:
+    """Return whether a high-priority dataset capture is in progress."""
+    return _CAPTURE_PRIORITY.is_set()
 
 
 @contextmanager

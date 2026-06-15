@@ -20,12 +20,10 @@ import cv2
 import numpy as np
 
 from src.utils.config import Config, get_config
-from src.utils.image_utils import BoundingBox, largest_bbox, to_grayscale
+from src.utils.image_utils import BoundingBox, bundled_haar_cascade_path, largest_bbox, to_grayscale
 from src.utils.logger import get_logger
 
 logger = get_logger(__name__)
-
-_HAAR_CASCADE_FILENAME = "haarcascade_frontalface_default.xml"
 
 
 class FaceDetectorError(RuntimeError):
@@ -60,7 +58,7 @@ class FaceDetector:
     def _init_haar(self) -> None:
         """Load the Haar cascade classifier from config or the OpenCV bundle."""
         configured = self._config.get_str("paths.haarcascade", "").strip()
-        cascade_path = Path(configured) if configured else Path(cv2.data.haarcascades) / _HAAR_CASCADE_FILENAME
+        cascade_path = Path(configured) if configured else bundled_haar_cascade_path()
         if not cascade_path.exists():
             raise FaceDetectorError(f"Haar cascade file not found: {cascade_path}")
         self._cascade = cv2.CascadeClassifier(str(cascade_path))
@@ -70,6 +68,12 @@ class FaceDetector:
         self._min_neighbors = self._config.get_int("detection.haar_min_neighbors", 4)
         min_side = self._config.get_int("detection.haar_min_size", 40)
         self._min_size = (min_side, min_side)
+        self._capture_min_neighbors = self._config.get_int(
+            "detection.capture_haar_min_neighbors", self._min_neighbors
+        )
+        capture_min_side = self._config.get_int("detection.capture_haar_min_size", min_side)
+        self._capture_min_size = (capture_min_side, capture_min_side)
+        logger.info("Haar cascade loaded from %s", cascade_path)
 
     def _init_dlib(self) -> None:
         """Prepare the optional face_recognition (dlib) backend."""
@@ -104,17 +108,52 @@ class FaceDetector:
             return self._detect_haar(image)
         return self._detect_dlib(image)
 
-    def _detect_haar(self, image: np.ndarray) -> List[BoundingBox]:
+    def detect_for_capture(self, image: np.ndarray) -> List[BoundingBox]:
+        """Detect faces using enrolment-tuned Haar settings when available."""
+        if image is None or getattr(image, "size", 0) == 0:
+            raise FaceDetectorError("Cannot detect faces in an empty image")
+        if self.backend == "haar":
+            return self._detect_haar(
+                image,
+                min_neighbors=self._capture_min_neighbors,
+                min_size=self._capture_min_size,
+            )
+        return self._detect_dlib(image)
+
+    def detect_largest_for_capture(self, image: np.ndarray) -> Optional[BoundingBox]:
+        """Return the largest face using enrolment-tuned detection settings."""
+        return largest_bbox(self.detect_for_capture(image))
+
+    def _detect_haar(
+        self,
+        image: np.ndarray,
+        *,
+        min_neighbors: Optional[int] = None,
+        min_size: Optional[tuple[int, int]] = None,
+    ) -> List[BoundingBox]:
         """Run Haar-cascade detection and return integer bounding boxes."""
+        if self._cascade.empty():
+            logger.error("Haar cascade classifier is empty during detection")
+            return []
+
         gray = to_grayscale(image)
         gray = cv2.equalizeHist(gray)
         detections = self._cascade.detectMultiScale(
             gray,
             scaleFactor=self._scale_factor,
-            minNeighbors=self._min_neighbors,
-            minSize=self._min_size,
+            minNeighbors=min_neighbors if min_neighbors is not None else self._min_neighbors,
+            minSize=min_size if min_size is not None else self._min_size,
         )
-        return [(int(x), int(y), int(w), int(h)) for (x, y, w, h) in detections]
+        boxes = [(int(x), int(y), int(w), int(h)) for (x, y, w, h) in detections]
+        if not boxes:
+            logger.debug(
+                "Haar detected no faces (shape=%s, dtype=%s, min_size=%s, neighbors=%s)",
+                image.shape,
+                image.dtype,
+                min_size if min_size is not None else self._min_size,
+                min_neighbors if min_neighbors is not None else self._min_neighbors,
+            )
+        return boxes
 
     def _detect_dlib(self, image: np.ndarray) -> List[BoundingBox]:
         """Run the dlib HOG/CNN detector and convert to ``(x, y, w, h)``."""
@@ -128,6 +167,10 @@ class FaceDetector:
         # face_recognition returns (top, right, bottom, left).
         return [(int(left), int(top), int(right - left), int(bottom - top))
                 for (top, right, bottom, left) in locations]
+
+    def haar_cascade_is_empty(self) -> bool:
+        """Return whether the Haar backend was loaded but reports empty."""
+        return self.backend == "haar" and self._cascade.empty()
 
     def detect_largest(self, image: np.ndarray) -> Optional[BoundingBox]:
         """Return the largest detected face, or ``None`` if no face is found.

@@ -1,5 +1,11 @@
 {% extends "base.html" %} {% block title %}Register Student · {{ brand_name }}{%
-endblock %} {% block main %}
+endblock %} {% block head_extra %}
+<link
+  rel="stylesheet"
+  href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css"
+/>
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+{% endblock %} {% block main %}
 <main class="max-w-[1440px] mx-auto px-4 md:px-container-padding py-12">
   <div class="mb-12 text-center">
     <h1 class="text-4xl font-bold text-on-surface mb-2">
@@ -150,15 +156,31 @@ endblock %} {% block main %}
 
         <!-- Camera Feed -->
         <div
+          id="previewShell"
           class="relative w-full aspect-square max-w-md mx-auto bg-slate-900 rounded-2xl overflow-hidden shadow-inner border border-slate-800 group"
         >
           <img
             id="registrationPreview"
             src="{{ url_for('ui.register_video_feed') }}"
-            data-src="{{ url_for('ui.register_video_feed') }}"
+            data-placeholder-src="{{ url_for('ui.register_video_feed') }}"
+            data-live-src="{{ url_for('ui.register_live_feed') }}"
             class="w-full h-full object-cover"
             alt="Biometric Live Feed"
           />
+
+          <div
+            id="captureActiveOverlay"
+            class="hidden absolute inset-0 bg-slate-950/85 flex flex-col items-center justify-center text-center px-6"
+          >
+            <span class="material-symbols-outlined text-red-400 text-5xl animate-pulse mb-3">videocam</span>
+            <p class="text-white font-semibold text-lg">Camera Active</p>
+            <p class="text-white/70 text-sm mt-2">
+              Look directly at your webcam. Capturing face samples now...
+            </p>
+            <div class="w-3/4 h-1 bg-white/20 rounded-full mt-5 overflow-hidden">
+              <div id="captureActiveBar" class="h-full bg-red-400 rounded-full w-0 transition-all duration-500"></div>
+            </div>
+          </div>
 
           <div
             class="absolute inset-0 border-2 border-dashed border-white/30 rounded-full m-8 flex items-center justify-center pointer-events-none animate-pulse"
@@ -171,7 +193,8 @@ endblock %} {% block main %}
           </div>
 
           <div
-            class="absolute top-4 right-4 flex items-center gap-1.5 bg-emerald-500/90 text-white text-xs font-semibold px-2.5 py-1 rounded-full shadow-sm backdrop-blur-sm animate-fade-in"
+            id="previewStatusBadge"
+            class="absolute top-4 right-4 flex items-center gap-1.5 bg-emerald-500/90 text-white text-xs font-semibold px-2.5 py-1 rounded-full shadow-sm backdrop-blur-sm"
           >
             <span class="w-2 h-2 rounded-full bg-white animate-ping"></span>
             Camera Ready
@@ -197,10 +220,10 @@ endblock %} {% block main %}
           </div>
 
           <!-- Thumbnail Strip -->
-          <div class="grid grid-cols-5 gap-2">
+          <div id="captureThumbnailStrip" class="grid grid-cols-5 gap-2">
             {% for _ in range(5) %}
             <div
-              class="aspect-square bg-gray-50 rounded border border-dashed border-outline flex items-center justify-center"
+              class="capture-thumb aspect-square bg-gray-50 rounded border border-dashed border-outline flex items-center justify-center overflow-hidden"
             >
               <span class="material-symbols-outlined text-gray-300">image</span>
             </div>
@@ -231,15 +254,35 @@ endblock %} {% block main %}
 <script>
   const captureButton = document.getElementById("startFaceCapture");
   const studentIdInput = document.getElementById("studentId");
+  const studentNameInput = document.getElementById("studentName");
+  const departmentInput = document.getElementById("department");
+  const emailInput = document.getElementById("email");
+  const yearInput = document.getElementById("yearOfStudy");
   const previewImage = document.getElementById("registrationPreview");
+  const previewBadge = document.getElementById("previewStatusBadge");
+  const captureOverlay = document.getElementById("captureActiveOverlay");
+  const captureActiveBar = document.getElementById("captureActiveBar");
+  const thumbnailStrip = document.getElementById("captureThumbnailStrip");
   const statusText = document.getElementById("captureStatusText");
   const progressBar = document.getElementById("captureProgressBar");
+  const studentsEndpoint = "{{ url_for('api.create_student') }}";
   const captureEndpoint = "{{ url_for('api.capture_student_face') }}";
+  const trainingEndpoint = "{{ url_for('api.run_training_endpoint') }}";
+  const faceImageEndpoint = "{{ url_for('api.get_student_face_image', student_id='__ID__', filename='__FILE__') }}";
   const targetImages = {{ images_per_student }};
   const cameraReleaseDelayMs = {{ capture_release_delay_ms }};
+  const livePreviewMs = {{ live_preview_ms }};
+  const defaultButtonHtml = captureButton.innerHTML;
+  let captureProgressTimer = null;
+
+  function faceImageUrl(studentId, filename) {
+    return faceImageEndpoint
+      .replace("__ID__", encodeURIComponent(studentId))
+      .replace("__FILE__", encodeURIComponent(filename));
+  }
 
   function setCaptureProgress(captured, target) {
-    const safeTarget = Math.max(target, targetImages);
+    const safeTarget = Math.max(target || 0, targetImages);
     const percent = safeTarget
       ? Math.min(100, Math.round((captured / safeTarget) * 100))
       : 0;
@@ -247,43 +290,278 @@ endblock %} {% block main %}
     progressBar.style.width = `${percent}%`;
   }
 
-  function restorePreview() {
-    if (!previewImage.getAttribute("src")) {
-      previewImage.setAttribute("src", previewImage.dataset.src);
+  function setPreviewBadge(label, tone) {
+    previewBadge.className =
+      "absolute top-4 right-4 flex items-center gap-1.5 text-white text-xs font-semibold px-2.5 py-1 rounded-full shadow-sm backdrop-blur-sm";
+    previewBadge.classList.add(tone === "recording" ? "bg-red-500/90" : tone === "live" ? "bg-primary/90" : "bg-emerald-500/90");
+    previewBadge.innerHTML =
+      tone === "recording"
+        ? '<span class="w-2 h-2 rounded-full bg-white animate-ping"></span> Recording'
+        : tone === "live"
+          ? '<span class="w-2 h-2 rounded-full bg-white animate-ping"></span> Live Preview'
+          : '<span class="w-2 h-2 rounded-full bg-white animate-ping"></span> Camera Ready';
+  }
+
+  function resetPreviewToPlaceholder() {
+    captureOverlay.classList.add("hidden");
+    captureActiveBar.style.width = "0%";
+    previewImage.classList.remove("hidden");
+    previewImage.src = `${previewImage.dataset.placeholderSrc}?t=${Date.now()}`;
+    setPreviewBadge("Camera Ready", "ready");
+  }
+
+  async function startLivePreview() {
+    setPreviewBadge("Live Preview", "live");
+    statusText.textContent = "Live preview — center your face in the frame...";
+    previewImage.src = `${previewImage.dataset.liveSrc}?t=${Date.now()}`;
+    await new Promise((resolve) => setTimeout(resolve, livePreviewMs));
+    previewImage.removeAttribute("src");
+    await new Promise((resolve) => setTimeout(resolve, cameraReleaseDelayMs));
+  }
+
+  function startCaptureOverlay() {
+    previewImage.removeAttribute("src");
+    captureOverlay.classList.remove("hidden");
+    setPreviewBadge("Recording", "recording");
+    statusText.textContent = "Hardware camera active — hold still and look at the webcam lens.";
+    let progress = 0;
+    captureProgressTimer = window.setInterval(() => {
+      progress = Math.min(progress + 4, 92);
+      captureActiveBar.style.width = `${progress}%`;
+    }, 400);
+  }
+
+  function stopCaptureOverlay() {
+    if (captureProgressTimer !== null) {
+      window.clearInterval(captureProgressTimer);
+      captureProgressTimer = null;
+    }
+    captureActiveBar.style.width = "100%";
+    window.setTimeout(() => captureOverlay.classList.add("hidden"), 250);
+  }
+
+  function renderCaptureThumbnails(studentId, files) {
+    const sampleFiles = (files || []).slice(-5);
+    thumbnailStrip.innerHTML = sampleFiles
+      .map(
+        (filename) =>
+          `<div class="capture-thumb aspect-square rounded border border-outline overflow-hidden bg-gray-50">
+             <img src="${faceImageUrl(studentId, filename)}?t=${Date.now()}" alt="Captured face" class="w-full h-full object-cover" />
+           </div>`
+      )
+      .join("");
+
+    if (files && files.length > 0) {
+      previewImage.src = faceImageUrl(studentId, files[files.length - 1]) + `?t=${Date.now()}`;
+      previewImage.classList.remove("hidden");
+      setPreviewBadge("Capture Complete", "ready");
+    }
+  }
+
+  function resetCaptureButton() {
+    captureButton.disabled = false;
+    captureButton.innerHTML = defaultButtonHtml;
+    captureButton.classList.remove("bg-emerald-600");
+    captureButton.classList.add("bg-primary");
+  }
+
+  function collectStudentPayload() {
+    const departmentLabel =
+      departmentInput.options[departmentInput.selectedIndex]?.text.trim() ||
+      departmentInput.value.trim();
+    const yearLabel =
+      yearInput.options[yearInput.selectedIndex]?.text.trim() ||
+      yearInput.value.trim();
+    return {
+      id: studentIdInput.value.trim(),
+      name: studentNameInput.value.trim(),
+      roll_no: studentIdInput.value.trim(),
+      department: departmentLabel,
+      email: emailInput.value.trim(),
+      year: yearLabel,
+    };
+  }
+
+  function validateRegistrationForm() {
+    const payload = collectStudentPayload();
+    if (!payload.id) {
+      showStudentIdToast();
+      return null;
+    }
+    if (!payload.name) {
+      Swal.fire({
+        toast: true,
+        position: "top",
+        icon: "warning",
+        title: "Please enter the student's full name.",
+        showConfirmButton: false,
+        timer: 3000,
+      });
+      studentNameInput.focus();
+      return null;
+    }
+    if (!payload.department) {
+      Swal.fire({
+        toast: true,
+        position: "top",
+        icon: "warning",
+        title: "Please select a department.",
+        showConfirmButton: false,
+        timer: 3000,
+      });
+      departmentInput.focus();
+      return null;
+    }
+    return payload;
+  }
+
+  async function saveStudentMetadata(payload) {
+    const postStudent = async (overwrite) => {
+      const url = overwrite ? `${studentsEndpoint}?overwrite=true` : studentsEndpoint;
+      return fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+    };
+
+    let response = await postStudent(false);
+    if (response.status === 400) {
+      const errorPayload = await response.json().catch(() => ({}));
+      const message = errorPayload.message || "";
+      if (message.toLowerCase().includes("already exists")) {
+        response = await postStudent(true);
+      }
+    }
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(body.message || body.error || "Could not save student record.");
+    }
+    return body;
+  }
+
+  function showStudentIdToast() {
+    Swal.fire({
+      toast: true,
+      position: "top",
+      icon: "warning",
+      title: "Please enter Student ID first!",
+      showConfirmButton: false,
+      timer: 3500,
+      timerProgressBar: true,
+      customClass: {
+        popup: "rounded-lg border border-outline shadow-sm font-body-sm",
+      },
+    });
+    studentIdInput.focus();
+  }
+
+  async function runModelTraining() {
+    Swal.fire({
+      title: "Training face model...",
+      text: "Updating the recogniser with the new capture set.",
+      allowOutsideClick: false,
+      allowEscapeKey: false,
+      didOpen: () => Swal.showLoading(),
+    });
+
+    try {
+      const response = await fetch(trainingEndpoint, { method: "POST" });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(payload.message || payload.error || "Training failed.");
+      }
+      await Swal.fire({
+        icon: "success",
+        title: "Training Complete",
+        text: "The face recognition model was updated successfully.",
+        confirmButtonColor: "#3525cd",
+      });
+    } catch (error) {
+      await Swal.fire({
+        icon: "error",
+        title: "Training Failed",
+        text: error.message || "Could not train the face model.",
+        confirmButtonColor: "#3525cd",
+      });
     }
   }
 
   captureButton.addEventListener("click", async () => {
-    const studentId = studentIdInput.value.trim();
-    if (!studentId) {
-      statusText.textContent = "Enter a Student ID before capture.";
-      studentIdInput.focus();
+    const payload = validateRegistrationForm();
+    if (!payload) {
       return;
     }
 
     captureButton.disabled = true;
-    previewImage.removeAttribute("src");
-    statusText.textContent = "Starting camera capture...";
-
-    await new Promise((resolve) => setTimeout(resolve, cameraReleaseDelayMs));
+    captureButton.innerHTML =
+      '<span class="material-symbols-outlined animate-pulse">videocam</span> Capturing Frames... Please look at the camera';
 
     try {
+      statusText.textContent = "Saving student details...";
+      await saveStudentMetadata(payload);
+
+      await startLivePreview();
+
+      startCaptureOverlay();
       const response = await fetch(
-        `${captureEndpoint}?student_id=${encodeURIComponent(studentId)}`
+        `${captureEndpoint}?student_id=${encodeURIComponent(payload.id)}`
       );
-      const payload = await response.json();
-      setCaptureProgress(payload.captured || 0, payload.target || targetImages);
-      statusText.textContent = payload.message || "Capture finished.";
-      if (response.ok) {
-        captureButton.innerHTML = `<span class="material-symbols-outlined">check_circle</span> Capture Complete`;
+      const capturePayload = await response.json().catch(() => ({}));
+      stopCaptureOverlay();
+
+      const captured = capturePayload.captured || 0;
+      const target = capturePayload.target || targetImages;
+      setCaptureProgress(captured, target);
+
+      if (response.ok && capturePayload.status === "success") {
+        renderCaptureThumbnails(payload.id, capturePayload.files || []);
+        captureButton.innerHTML =
+          '<span class="material-symbols-outlined">check_circle</span> Capture Complete';
         captureButton.classList.remove("bg-primary");
         captureButton.classList.add("bg-emerald-600");
+        statusText.textContent = capturePayload.message || "Capture finished.";
+
+        await Swal.fire({
+          icon: "success",
+          title: "Capture Successful",
+          html: `<p class="text-sm text-on-surface-variant">${target} frames were generated successfully for <strong>${payload.id}</strong>.</p><p class="text-sm text-on-surface-variant mt-2">Student saved and model training starting...</p>`,
+          timer: 1800,
+          timerProgressBar: true,
+          showConfirmButton: false,
+        });
+        await runModelTraining();
+        return;
       }
+
+      resetPreviewToPlaceholder();
+      const errorMessage =
+        capturePayload.message ||
+        capturePayload.error ||
+        "Capture could not be completed. Try again with better lighting.";
+      statusText.textContent = errorMessage;
+      await Swal.fire({
+        icon: response.status === 409 ? "info" : "error",
+        title: response.status === 409 ? "Camera Busy" : "Capture Failed",
+        text: errorMessage,
+        confirmButtonColor: "#3525cd",
+      });
+      resetCaptureButton();
     } catch (error) {
-      statusText.textContent = "Capture request failed. Check the backend terminal.";
+      stopCaptureOverlay();
+      resetPreviewToPlaceholder();
+      statusText.textContent = error.message || "Registration step failed.";
+      await Swal.fire({
+        icon: "error",
+        title: "Registration Error",
+        text: error.message || "Could not complete registration capture.",
+        confirmButtonColor: "#3525cd",
+      });
+      resetCaptureButton();
     } finally {
-      restorePreview();
-      captureButton.disabled = false;
+      if (captureButton.disabled) {
+        captureButton.disabled = false;
+      }
     }
   });
 </script>

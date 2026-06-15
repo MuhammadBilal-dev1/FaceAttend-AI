@@ -29,7 +29,7 @@ from src.attendance.session import SessionError
 from src.core.model_store import ModelStoreError
 from src.dataset.students import StudentError
 from src.utils.camera import CameraBusyError, CameraOpenError, camera_handle
-from src.utils.image_utils import BoundingBox, draw_label_box, normalise_face
+from src.utils.image_utils import BoundingBox, bundled_haar_cascade_path, draw_label_box, normalise_face
 from src.utils.logger import get_logger
 
 logger = get_logger(__name__)
@@ -60,7 +60,6 @@ YEARS = [
     {"value": "pg", "label": "Post Graduate"},
 ]
 
-_HAAR_CASCADE_FILENAME = "haarcascade_frontalface_default.xml"
 _MJPEG_MIMETYPE = "multipart/x-mixed-replace; boundary=frame"
 _MJPEG_FRAME_PREFIX = b"--frame\r\nContent-Type: image/jpeg\r\n\r\n"
 _MJPEG_FRAME_SUFFIX = b"\r\n"
@@ -205,15 +204,8 @@ def register() -> ResponseReturnValue:
         capture_release_delay_ms=svc.config.get_int(
             "ui.registration_capture.camera_release_delay_ms"
         ),
+        live_preview_ms=svc.config.get_int("ui.registration_capture.live_preview_ms"),
     )
-
-
-@ui_bp.get("/register/video_feed")
-@login_required
-def register_video_feed() -> Response:
-    """Stream a registration camera preview with face boxes."""
-    svc = services()
-    return Response(_generate_registration_frames(svc), mimetype=_MJPEG_MIMETYPE)
 
 
 # -- Live attendance ----------------------------------------------------------
@@ -336,8 +328,8 @@ def _generate_video_frames(svc: Any) -> Generator[bytes, None, None]:
             yield encoded
 
 
-def _generate_registration_frames(svc: Any) -> Generator[bytes, None, None]:
-    """Yield registration preview frames without marking attendance."""
+def _generate_register_live_frames(svc: Any) -> Generator[bytes, None, None]:
+    """Yield a live registration preview stream with optional face boxes."""
     cascade, detector_error = _load_haar_cascade(svc)
     try:
         with camera_handle(svc.config) as camera:
@@ -348,10 +340,12 @@ def _generate_registration_frames(svc: Any) -> Generator[bytes, None, None]:
                     if encoded:
                         yield encoded
                     return
+
                 if cascade is not None:
                     _annotate_preview_faces(svc, frame, cascade)
                 if detector_error:
                     _draw_overlay_messages(svc, frame, [detector_error])
+
                 encoded = _mjpeg_frame(svc, frame)
                 if encoded:
                     yield encoded
@@ -397,7 +391,7 @@ def _load_haar_cascade(svc: Any) -> Tuple[Optional[Any], Optional[str]]:
     cascade_path = (
         svc.config.get_path("paths.haarcascade")
         if configured
-        else Path(cv2.data.haarcascades) / _HAAR_CASCADE_FILENAME
+        else bundled_haar_cascade_path()
     )
     try:
         cascade = cv2.CascadeClassifier(str(cascade_path))
@@ -852,25 +846,37 @@ def _recent_session_rows(svc) -> List[Dict]:
     return []
 
 
-@ui_bp.route('/register_video_feed')
+@ui_bp.route("/register_video_feed")
 @login_required
 def register_video_feed() -> Response:
-    """Stream raw webcam frames for student face registration."""
-    def gen_registration_frames():
-        camera = cv2.VideoCapture(0, cv2.CAP_DSHOW)
-        if not camera.isOpened():
-            return
+    """Returns a static placeholder or dark frame to keep the UI intact without locking the hardware camera."""
 
-        while True:
-            success, frame = camera.read()
-            if not success:
-                break
-            else:
-                ret, buffer = cv2.imencode('.jpg', frame)
-                if not ret:
-                    continue
-                yield (b'--frame\r\n'
-                       b'Content-Type: image/jpeg\r\n\r\n' + buffer.tobytes() + b'\r\n')
-        camera.release()
+    def gen_placeholder():
+        # Create a simple dark frame (640x480) with a message
+        frame = np.zeros((480, 640, 3), dtype=np.uint8)
+        cv2.putText(
+            frame,
+            "Camera Ready. Click Start Capture.",
+            (80, 240),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.7,
+            (0, 255, 0),
+            2,
+            cv2.LINE_AA,
+        )
+        ret, buffer = cv2.imencode(".jpg", frame)
+        if ret:
+            yield (
+                b"--frame\r\n"
+                b"Content-Type: image/jpeg\r\n\r\n" + buffer.tobytes() + b"\r\n"
+            )
 
-    return Response(gen_registration_frames(), mimetype='multipart/x-mixed-replace; boundary=frame')
+    return Response(gen_placeholder(), mimetype="multipart/x-mixed-replace; boundary=frame")
+
+
+@ui_bp.get("/register/live_feed")
+@login_required
+def register_live_feed() -> Response:
+    """Stream a live webcam preview for registration positioning (short-lived)."""
+    svc = services()
+    return Response(_generate_register_live_frames(svc), mimetype=_MJPEG_MIMETYPE)

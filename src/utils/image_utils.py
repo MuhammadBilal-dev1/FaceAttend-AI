@@ -212,3 +212,34 @@ def list_images(directory: Union[str, Path], extensions: Sequence[str] = (".png"
         return []
     exts = {e.lower() for e in extensions}
     return sorted(p for p in folder.iterdir() if p.suffix.lower() in exts)
+
+
+HAAR_CASCADE_FILENAME = "haarcascade_frontalface_default.xml"
+
+
+def bundled_haar_cascade_path(
+    filename: str = HAAR_CASCADE_FILENAME,
+) -> Path:
+    """Return the default bundled Haar cascade path with safe OpenCV fallbacks.
+
+    Some OpenCV builds (or partial installs) omit ``cv2.data``; this helper
+    avoids ``AttributeError`` and falls back to the package ``data/`` tree or a
+    local filename before callers attempt to load the cascade.
+
+    Args:
+        filename: Haar cascade XML filename.
+
+    Returns:
+        Candidate path to the cascade file (may not exist on disk).
+    """
+    cascade_dir = getattr(cv2, "data", None)
+    if cascade_dir is not None and hasattr(cascade_dir, "haarcascades"):
+        return Path(cascade_dir.haarcascades) / filename
+
+    cv2_file = getattr(cv2, "__file__", None)
+    if cv2_file:
+        package_path = Path(cv2_file).resolve().parent / "data" / filename
+        if package_path.exists():
+            return package_path
+
+    return Path(filename)

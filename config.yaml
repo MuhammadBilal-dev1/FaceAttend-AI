@@ -41,6 +41,8 @@ detection:
   haar_scale_factor: 1.1
   haar_min_neighbors: 4
   haar_min_size: 40          # minimum detectable face side, px
+  capture_haar_min_neighbors: 3
+  capture_haar_min_size: 24  # smaller minimum during live webcam enrolment
   dlib_model: "hog"          # hog | cnn
   dlib_upsample: 1
 
@@ -48,9 +50,16 @@ dataset:
   images_per_student: 30
   face_size: 200             # output square face side, px
   blur_threshold: 100.0      # min Laplacian variance; below => rejected as blurry
-  capture_interval_frames: 5 # save 1 face every N validated frames
+  capture_blur_threshold: 45.0  # unused when capture_blur_check_enabled is false
+  capture_blur_check_enabled: false  # skip Laplacian blur gate during live enrolment
+  capture_raw_fallback_enabled: true  # save resized full frame when Haar finds no face
+  capture_interval_frames: 1 # evaluate every frame during API enrolment
   capture_max_frames: 600    # stop a web capture attempt after this many reads
-  warmup_frames: 10          # frames to skip while camera auto-exposes
+  capture_read_pool: 600     # max frame reads per API capture request
+  capture_max_consecutive_read_failures: 30  # abort only after N failed reads in a row
+  capture_rejection_log_interval: 50         # log rejection diagnostics every N frames
+  hardware_warmup_seconds: 2.0 # DirectShow exposure/focus settle time after open
+  warmup_frames: 40          # dummy reads after the hardware warm-up sleep
   jpeg_quality: 95
   image_extension: ".png"
 
@@ -160,3 +169,4 @@ ui:
   registration_capture:
     camera_release_delay_ms: 250
     camera_lock_timeout_seconds: 3.0
+    live_preview_ms: 2500
